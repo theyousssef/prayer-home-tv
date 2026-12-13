@@ -44,11 +44,11 @@ import kotlinx.coroutines.delay
  * pictures straight away. Rendering one costs the TV a few hundred ms of janky frames, so they are
  * re-taken (one at a time) only when older than [THUMB_MAX_AGE_MS].
  */
-private val thumbs = arrayOfNulls<ImageBitmap>(10)
+private val thumbs by lazy { arrayOfNulls<ImageBitmap>(THEMES.size) }
 private var thumbsAt = 0L
 private const val THUMB_MAX_AGE_MS = 10 * 60_000L
 
-/** 5×2 grid of theme thumbnails. OK applies the focused theme and returns; Back cancels. */
+/** 4×3 grid of theme thumbnails. OK applies the focused theme and returns; Back cancels. */
 @Composable
 fun ThemePicker(s: PageStyle, m: HomeModel, current: Int, onPick: (Int) -> Unit, onCancel: () -> Unit) {
     val shots = remember { mutableStateListOf(*Array(THEMES.size) { thumbs.getOrNull(it) }) }
@@ -69,11 +69,13 @@ fun ThemePicker(s: PageStyle, m: HomeModel, current: Int, onPick: (Int) -> Unit,
             PageHeader(s, m, "Theme", Nav(apps = {}, matches = {}, settings = {}, home = onCancel, launch = {})) {
                 T("OK to apply · Back to cancel", s.body, 22, s.muted)
             }
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterVertically)) {
-                for (row in 0 until 2) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        for (col in 0 until 5) {
-                            val i = row * 5 + col
+            val cols = if (THEMES.size <= 10) 5 else 4
+            val rows = (THEMES.size + cols - 1) / cols
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (rows >= 3) 22.dp else 36.dp, Alignment.CenterVertically)) {
+                for (row in 0 until rows) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        for (col in 0 until cols) {
+                            val i = row * cols + col
                             if (i >= THEMES.size) { Spacer(Modifier.weight(1f)); continue }
                             ThemeCard(s, m, i, i == current, shots[i], live = i == rendering, noNav, focus[i], Modifier.weight(1f),
                                 onShot = { bmp ->

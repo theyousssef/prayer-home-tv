@@ -8,14 +8,15 @@ import androidx.compose.ui.text.font.FontFamily
 import com.prayerhome.tv.apps.AppEntry
 import com.prayerhome.tv.ui.themes.Theme01
 import com.prayerhome.tv.ui.themes.Theme02
-import com.prayerhome.tv.ui.themes.Theme03
-import com.prayerhome.tv.ui.themes.Theme04
 import com.prayerhome.tv.ui.themes.Theme05
 import com.prayerhome.tv.ui.themes.Theme06
-import com.prayerhome.tv.ui.themes.Theme07
 import com.prayerhome.tv.ui.themes.Theme08
-import com.prayerhome.tv.ui.themes.Theme09
-import com.prayerhome.tv.ui.themes.Theme10
+import com.prayerhome.tv.ui.themes.ThemeAlUla
+import com.prayerhome.tv.ui.themes.ThemeAstrolabe
+import com.prayerhome.tv.ui.themes.ThemeDamascus
+import com.prayerhome.tv.ui.themes.ThemeLunar
+import com.prayerhome.tv.ui.themes.ThemeShiraz
+import com.prayerhome.tv.ui.themes.ThemeSwiss
 
 class Nav(
     val apps: () -> Unit,
@@ -70,5 +71,9 @@ class HomeTheme(
 )
 
 val THEMES: List<HomeTheme> by lazy {
-    listOf(Theme01, Theme02, Theme03, Theme04, Theme05, Theme06, Theme07, Theme08, Theme09, Theme10)
+    listOf(
+        ThemeLunar,
+        Theme01, Theme02, Theme05, Theme06, Theme08,
+        ThemeDamascus, ThemeAlUla, ThemeSwiss, ThemeAstrolabe, ThemeShiraz,
+    )
 }

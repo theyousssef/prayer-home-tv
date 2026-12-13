@@ -25,9 +25,12 @@ class Prefs(context: Context) {
     init {
         // v1.9 dropped the old live-data switcher (it stored a source name and a host). Anything this
         // build no longer knows is swept out once, so an upgraded TV keeps no leftovers.
-        if (sp.getInt("settingsVersion", 1) < SETTINGS_VERSION) {
+        val ver = sp.getInt("settingsVersion", 1)
+        if (ver < SETTINGS_VERSION) {
             val unknown = sp.all.keys.filter { it !in KEYS }
             if (unknown.isNotEmpty()) sp.edit().apply { unknown.forEach { remove(it) } }.apply()
+            // v2.4 replaced 5 themes and made Hijri Lunar Oasis (index 0) the default.
+            if (ver < 3) sp.edit().putInt("theme", 0).apply()
             sp.edit().putInt("settingsVersion", SETTINGS_VERSION).apply()
         }
     }
@@ -144,8 +147,8 @@ class Prefs(context: Context) {
     companion object {
         val CHIME_CHOICES = listOf(5, 10, 15, 20, 30)
 
-        /** Bumped when a build stops using a setting, so the sweep above can drop it. */
-        private const val SETTINGS_VERSION = 2
+        /** Bumped when a build stops using a setting or migrates defaults, so init runs once on upgrade. */
+        private const val SETTINGS_VERSION = 3
 
         /** Every key this class writes. A key that isn't here is a leftover from an older build. */
         private val KEYS: Set<String> = setOf(

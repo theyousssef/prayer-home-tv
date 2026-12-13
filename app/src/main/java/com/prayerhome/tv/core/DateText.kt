@@ -22,7 +22,7 @@ object DateText {
     // java.time DayOfWeek: MONDAY=1 .. SUNDAY=7
     private val AR_DAYS = arrayOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
 
-    data class Hijri(val weekday: String, val day: String, val month: String, val year: String, val english: Boolean = false) {
+    data class Hijri(val weekday: String, val day: String, val month: String, val year: String, val english: Boolean = false, val dayNum: Int = 1) {
         /** e.g. "السبت ١٣ جمادى الأولى ١٤٤٨ هـ", or "Saturday 13 Jumada al-Ula 1448 AH" */
         val full get() = "$weekday $day $month $yearLabel"
         val dayMonthYear get() = "$day $month $yearLabel"
@@ -39,8 +39,8 @@ object DateText {
         val d = cal.get(IslamicCalendar.DAY_OF_MONTH)
         val m = cal.get(IslamicCalendar.MONTH)
         val y = cal.get(IslamicCalendar.YEAR)
-        if (english) return Hijri(date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), "$d", HIJRI_MONTHS_EN[m], "$y", true)
-        return Hijri(AR_DAYS[date.dayOfWeek.value - 1], arabicDigits(d), HIJRI_MONTHS[m], arabicDigits(y))
+        if (english) return Hijri(date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH), "$d", HIJRI_MONTHS_EN[m], "$y", true, d)
+        return Hijri(AR_DAYS[date.dayOfWeek.value - 1], arabicDigits(d), HIJRI_MONTHS[m], arabicDigits(y), false, d)
     }
 
     fun arabicDigits(n: Int): String = arabicDigits(n.toString())
