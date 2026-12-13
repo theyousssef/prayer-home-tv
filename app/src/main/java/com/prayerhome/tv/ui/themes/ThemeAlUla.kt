@@ -54,6 +54,7 @@ private val COPPER = hex(0xC46E3B)
 private val COPPER_LIGHT = hex(0xE8A87C)
 private val INK = hex(0x231B15)
 private val MUTED = hex(0x7D6E60)
+private val PAST = hex(0x9C8F80)
 private val RED = hex(0xC62828)
 
 val ThemeAlUla = HomeTheme(
@@ -179,16 +180,17 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
             rows.forEachIndexed { i, p ->
                 val t = slots.getOrElse(i) { 0.5f }
                 val cx = padX + span * t
-                val alpha = if (p.isPast) 0.48f else 1f
+                val nameColor = if (p.isNext) sunColor else if (p.isPast) PAST else INK
+                val timeColor = if (p.isNext) INK else if (p.isPast) PAST else MUTED
                 Column(
                     Modifier.offset((cx - 110f).dp, 446.dp).width(220.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Ar(
-                        p.name, Fonts.Alexandria, 34, (if (p.isNext) sunColor else INK).copy(alpha = alpha),
+                        p.name, Fonts.Alexandria, 34, nameColor,
                         weight = 600, latin = Fonts.Manrope, latinSize = 26, latinWeight = 600,
                     )
-                    T(p.time, Fonts.Manrope, 24, (if (p.isNext) INK else MUTED).copy(alpha = alpha), weight = if (p.isNext) 600 else 500)
+                    T(p.time, Fonts.Manrope, 24, timeColor, weight = if (p.isNext) 600 else 500)
                 }
             }
         }

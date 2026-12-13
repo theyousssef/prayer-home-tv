@@ -57,6 +57,7 @@ private val VIOLET = hex(0x8B5CF6)
 private val GOLD_RIM = hex(0xD9A443)
 private val INK = hex(0xFAF2EA)
 private val MUTED = hex(0xB7A4C2)
+private val PAST = hex(0x6E5F7A)
 private val RED = hex(0xFF4E5B)
 
 private val PRAYER_GEMS = listOf(
@@ -201,7 +202,9 @@ private fun HomeShiraz(m: HomeModel, nav: Nav, first: FocusRequester) {
                         val gem = PRAYER_GEMS.getOrElse(i) { TEAL }
                         val borderC = if (p.isNext) (if (n.urgent) RED else gem) else LINE
                         val cardBg = if (p.isNext) gem.copy(alpha = 0.16f) else CARD
-                        val alpha = if (p.isPast) 0.45f else 1f
+                        val gemAlpha = if (p.isPast) 0.45f else 1f
+                        val nameColor = if (p.isNext) INK else if (p.isPast) PAST else hex(0xE2D4E8)
+                        val timeColor = if (p.isNext) gem else if (p.isPast) PAST else MUTED
                         Column(
                             Modifier.weight(1f).height(166.dp)
                                 .box(cardBg, borderC, if (p.isNext) 3.dp else 1.dp, RoundedCornerShape(22.dp))
@@ -210,13 +213,13 @@ private fun HomeShiraz(m: HomeModel, nav: Nav, first: FocusRequester) {
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Canvas(Modifier.size(18.dp)) {
-                                rotate(45f) { drawRect(gem.copy(alpha = alpha)) }
+                                rotate(45f) { drawRect(gem.copy(alpha = gemAlpha)) }
                             }
                             Ar(
-                                p.name, Fonts.ElMessiri, 36, (if (p.isNext) INK else hex(0xE2D4E8)).copy(alpha = alpha),
+                                p.name, Fonts.ElMessiri, 36, nameColor,
                                 weight = 700, latin = Fonts.Figtree, latinSize = 24, latinWeight = 600,
                             )
-                            T(p.time, Fonts.Figtree, 24, (if (p.isNext) gem else MUTED).copy(alpha = alpha), weight = 600)
+                            T(p.time, Fonts.Figtree, 24, timeColor, weight = 600)
                         }
                     }
                 }

@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.prayerhome.tv.ui.AppImage
+import com.prayerhome.tv.ui.AppArt
 import com.prayerhome.tv.ui.Ar
 import com.prayerhome.tv.ui.Focusable
 import com.prayerhome.tv.ui.Fonts
@@ -57,6 +57,7 @@ private val VERDIGRIS = hex(0x3CA391)
 private val VERDIGRIS_HI = hex(0x6EE0CC)
 private val INK = hex(0xF5ECD8)
 private val MUTED = hex(0x9E907A)
+private val PAST = hex(0x635C50)
 private val RED = hex(0xFF6259)
 
 // Orbital angles along the lower hemisphere of the central astrolabe (165° left .. 15° right)
@@ -196,16 +197,17 @@ private fun HomeAstrolabe(m: HomeModel, nav: Nav, first: FocusRequester) {
             val labelR = ARAD + 74f
             val x = ACX + labelR * cos(rad).toFloat()
             val y = ACY + labelR * sin(rad).toFloat()
-            val alpha = if (p.isPast) 0.45f else 1f
+            val nameColor = if (p.isNext) accent else if (p.isPast) PAST else INK
+            val timeColor = if (p.isNext) INK else if (p.isPast) PAST else MUTED
             Column(
                 Modifier.offset((x - 95f).dp, (y - 38f).dp).width(190.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ar(
-                    p.name, Fonts.Amiri, 36, (if (p.isNext) accent else INK).copy(alpha = alpha),
+                    p.name, Fonts.Amiri, 36, nameColor,
                     weight = 700, latin = Fonts.Karla, latinSize = 24, latinWeight = 600,
                 )
-                T(p.time, Fonts.JetBrains, 21, (if (p.isNext) INK else MUTED).copy(alpha = alpha))
+                T(p.time, Fonts.JetBrains, 21, timeColor)
             }
         }
 
@@ -228,20 +230,19 @@ private fun HomeAstrolabe(m: HomeModel, nav: Nav, first: FocusRequester) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 T("PINNED APPS", Fonts.JetBrains, 18, MUTED, spacing = 0.22f)
                 val pinned = m.pinned.take(3)
-                pinned.forEachIndexed { idx, app ->
-                    Focusable(Modifier.fillMaxWidth().height(94.dp), onClick = { nav.launch(app) }, focusRequester = if (idx == 0) first else null) { f ->
-                        Row(
-                            Modifier.matchParentSize().scale(if (f) 1.03f else 1f)
-                                .box(if (f) CARD_HI else CARD, if (f) BRASS else LINE, if (f) 3.dp else 1.5.dp, RoundedCornerShape(18.dp))
-                                .padding(horizontal = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AppImage(app, Modifier.size(64.dp, 46.dp), radius = 10)
-                            Spacer(Modifier.width(18.dp))
-                            T(app.label, Fonts.Karla, 26, INK, weight = 600, modifier = Modifier.weight(1f))
-                            T("›", Fonts.Karla, 30, if (f) BRASS else MUTED)
+                Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pinned.forEachIndexed { idx, app ->
+                        Focusable(Modifier.weight(1f).fillMaxHeight(), onClick = { nav.launch(app) }, focusRequester = if (idx == 0) first else null) { f ->
+                            Box(
+                                Modifier.matchParentSize().scale(if (f) 1.04f else 1f)
+                                    .box(if (f) CARD_HI else CARD, if (f) BRASS else LINE, if (f) 3.dp else 1.5.dp, RoundedCornerShape(18.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppArt(app, Fonts.Karla, 22, INK, 18, wide = true, labelWeight = 600)
+                            }
                         }
                     }
+                    repeat(3 - pinned.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

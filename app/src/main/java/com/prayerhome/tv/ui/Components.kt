@@ -329,22 +329,17 @@ fun Dot(color: Color, size: Int) {
 // ---------------------------------------------------------------- apps & logos
 
 /**
- * An app tile showing the app's real TV banner (or its icon when it has none).
- * Wide tiles show just the banner edge to edge; square-ish tiles show the banner above the app name.
+ * An app tile showing the app's real TV banner (or its icon when it has none), filling the tile
+ * edge to edge with no text label inside the box. Falls back to the app's name only if it has no art.
  */
 @Composable
 fun AppArt(app: AppEntry, labelFont: FontFamily, labelSize: Int, labelColor: Color, radius: Int, wide: Boolean, labelWeight: Int = 400) {
-    if (wide && app.banner != null) {
-        Image(app.banner, app.label, Modifier.fillMaxSize().clip(RoundedCornerShape(radius.dp)), contentScale = ContentScale.Crop)
+    val img = app.banner ?: app.icon
+    if (img != null) {
+        Image(img, app.label, Modifier.fillMaxSize().clip(RoundedCornerShape(radius.coerceAtLeast(0).dp)), contentScale = ContentScale.Crop)
         return
     }
-    Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (app.banner != null) {
-            Image(app.banner, app.label, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape((radius / 2).dp)), contentScale = ContentScale.Crop)
-        } else if (app.icon != null) {
-            Image(app.icon, app.label, Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)))
-        }
-        Spacer(Modifier.size(12.dp))
+    Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
         T(app.label, labelFont, labelSize, labelColor, weight = labelWeight, align = TextAlign.Center)
     }
 }

@@ -54,6 +54,7 @@ private val GOLD = hex(0xCFA355)
 private val GOLD_BRIGHT = hex(0xE8C478)
 private val INK = hex(0xF4EFE6)
 private val MUTED = hex(0x9BA6B0)
+private val PAST = hex(0x646D77)
 private val RED = hex(0xFF5A5F)
 
 @Composable
@@ -197,17 +198,18 @@ private fun HomeDamascus(m: HomeModel, nav: Nav, first: FocusRequester) {
                         pair.forEach { p ->
                             val bg = if (p.isNext) (if (n.urgent) hex(0x361318) else WATER_DEEP) else CARD
                             val bd = if (p.isNext) water else LINE
-                            val alpha = if (p.isPast) 0.45f else 1f
+                            val nameColor = if (p.isNext) WATER_BRIGHT else if (p.isPast) PAST else INK
+                            val timeColor = if (p.isNext) INK else if (p.isPast) PAST else MUTED
                             Row(
                                 Modifier.weight(1f).height(76.dp).box(bg, bd, if (p.isNext) 2.5.dp else 1.dp, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Ar(
-                                    p.name, Fonts.Amiri, 36, (if (p.isNext) WATER_BRIGHT else INK).copy(alpha = alpha),
+                                    p.name, Fonts.Amiri, 36, nameColor,
                                     weight = 700, latin = Fonts.Jost, latinSize = 24, latinWeight = 600,
                                 )
-                                T(p.time, Fonts.Jost, 24, (if (p.isNext) INK else MUTED).copy(alpha = alpha), weight = if (p.isNext) 600 else 500)
+                                T(p.time, Fonts.Jost, 24, timeColor, weight = if (p.isNext) 600 else 500)
                             }
                         }
                     }

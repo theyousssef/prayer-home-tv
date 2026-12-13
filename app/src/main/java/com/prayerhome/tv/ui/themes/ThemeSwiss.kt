@@ -48,6 +48,7 @@ private val GOLD = hex(0xD9B25F)
 private val INK_DARK = hex(0x121212)
 private val MUTED_LIGHT = hex(0x5A564E)
 private val MUTED_DARK = hex(0x949494)
+private val PAST = hex(0x636363)
 private val RED = hex(0xDC453E)
 
 val ThemeSwiss = HomeTheme(
@@ -162,7 +163,8 @@ private fun HomeSwiss(m: HomeModel, nav: Nav, first: FocusRequester) {
                 m.prayers.forEach { p ->
                     val rowBg = if (p.isNext) (if (n.urgent) hex(0x3B1114) else hex(0x1B3128)) else Color.Transparent
                     val bar = if (p.isNext) GOLD else Color.Transparent
-                    val alpha = if (p.isPast) 0.42f else 1f
+                    val nameColor = if (p.isNext) GOLD else if (p.isPast) PAST else PAPER
+                    val timeColor = if (p.isNext) PAPER else if (p.isPast) PAST else MUTED_DARK
                     Column {
                         Row(
                             Modifier.fillMaxWidth().height(72.dp).background(rowBg),
@@ -175,10 +177,10 @@ private fun HomeSwiss(m: HomeModel, nav: Nav, first: FocusRequester) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Ar(
-                                    p.name, Fonts.Kufam, 34, (if (p.isNext) GOLD else PAPER).copy(alpha = alpha),
+                                    p.name, Fonts.Kufam, 34, nameColor,
                                     weight = 600, latin = Fonts.Archivo, latinSize = 26, latinWeight = 600,
                                 )
-                                T(p.time, Fonts.JetBrains, 26, (if (p.isNext) PAPER else MUTED_DARK).copy(alpha = alpha), weight = if (p.isNext) 500 else 400)
+                                T(p.time, Fonts.JetBrains, 26, timeColor, weight = if (p.isNext) 500 else 400)
                             }
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(LINE_DARK))

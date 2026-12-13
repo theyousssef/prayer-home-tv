@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
-import com.prayerhome.tv.ui.AppImage
+import com.prayerhome.tv.ui.AppArt
 import com.prayerhome.tv.ui.Ar
 import com.prayerhome.tv.ui.Focusable
 import com.prayerhome.tv.ui.Fonts
@@ -56,6 +56,7 @@ private val LINE = hexA(0x3CF2C97D)
 private val GOLD = hex(0xF2C97D)
 private val INK = hex(0xF2F4FA)
 private val MUTED = hex(0xA8B2D1)
+private val PAST = hex(0x6C718A)
 private val RED = hex(0xFF6B6B)
 
 private val STARS = listOf(
@@ -213,14 +214,14 @@ private fun HomeLunar(m: HomeModel, nav: Nav, first: FocusRequester) {
 
         // UPPER CENTER-RIGHT: Next Prayer Halo beside the Moon
         Column(
-            Modifier.align(Alignment.TopEnd).padding(end = 532.dp, top = 128.dp),
+            Modifier.align(Alignment.TopEnd).padding(end = 548.dp, top = 124.dp).width(660.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             T("${n.heading}  ·  ${n.time}", Fonts.Sora, 19, MUTED, spacing = 0.24f)
             Ar(
-                n.name, Fonts.Ruwudu, 126, INK, weight = 700, lineHeight = 1.2f,
-                latin = Fonts.Cormorant, latinSize = 104, latinWeight = 500,
+                n.name, Fonts.Ruwudu, 122, INK, weight = 700, lineHeight = 1.2f,
+                latin = Fonts.Cormorant, latinSize = 104, latinWeight = 500, fit = true,
             )
             CountdownGroups(n.groups, accent, Fonts.Cormorant, 102, 500, Fonts.Sora, 15, 0.24f, sepSize = 88, gap = 12)
             val bell = if (n.urgent) RED else MUTED
@@ -234,16 +235,17 @@ private fun HomeLunar(m: HomeModel, nav: Nav, first: FocusRequester) {
         // CONSTELLATION PRAYER LABELS perched beneath each star across the dune ridge
         rows.forEachIndexed { i, p ->
             val pt = PRAYER_STARS.getOrElse(i) { Offset(960f, 650f) }
-            val alpha = if (p.isPast) 0.45f else 1f
+            val nameColor = if (p.isNext) accent else if (p.isPast) PAST else INK
+            val timeColor = if (p.isNext) INK else if (p.isPast) PAST else MUTED
             Column(
-                Modifier.offset((pt.x - 105f).dp, (pt.y + 22f).dp).width(210.dp),
+                Modifier.offset((pt.x - 105f).dp, (pt.y + 32f).dp).width(210.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ar(
-                    p.name, Fonts.Ruwudu, 38, (if (p.isNext) accent else INK).copy(alpha = alpha),
+                    p.name, Fonts.Ruwudu, 38, nameColor,
                     weight = 600, latin = Fonts.Sora, latinSize = 24, latinWeight = 600,
                 )
-                T(p.time, Fonts.Sora, 22, (if (p.isNext) INK else MUTED).copy(alpha = alpha), weight = if (p.isNext) 600 else 400)
+                T(p.time, Fonts.Sora, 22, timeColor, weight = if (p.isNext) 600 else 400)
             }
         }
 
@@ -262,17 +264,13 @@ private fun HomeLunar(m: HomeModel, nav: Nav, first: FocusRequester) {
             Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val pinned = m.pinned.take(3)
                 pinned.forEachIndexed { idx, app ->
-                    Focusable(Modifier.width(176.dp).fillMaxHeight(), onClick = { nav.launch(app) }, focusRequester = if (idx == 0) first else null) { f ->
-                        Row(
+                    Focusable(Modifier.width(184.dp).fillMaxHeight(), onClick = { nav.launch(app) }, focusRequester = if (idx == 0) first else null) { f ->
+                        Box(
                             Modifier.matchParentSize().scale(if (f) 1.04f else 1f)
-                                .box(if (f) GOLD.copy(alpha = 0.20f) else hexA(0x14FFFFFF), if (f) GOLD else hexA(0x28FFFFFF), if (f) 3.dp else 1.dp, RoundedCornerShape(22.dp))
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
+                                .box(if (f) GOLD.copy(alpha = 0.20f) else hexA(0x14FFFFFF), if (f) GOLD else hexA(0x28FFFFFF), if (f) 3.dp else 1.dp, RoundedCornerShape(22.dp)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            AppImage(app, Modifier.size(56.dp, 42.dp), radius = 8)
-                            Spacer(Modifier.width(10.dp))
-                            T(app.label, Fonts.Sora, 20, INK, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                            AppArt(app, Fonts.Sora, 20, INK, 22, wide = true, labelWeight = 600)
                         }
                     }
                 }
