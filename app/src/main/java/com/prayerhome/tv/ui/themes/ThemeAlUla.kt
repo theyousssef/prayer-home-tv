@@ -119,7 +119,7 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
             // Solar Arch Canvas
             Canvas(Modifier.fillMaxSize()) {
                 val rulePadX = 72.dp.toPx()
-                val arcPadX = 116.dp.toPx()
+                val arcPadX = 128.dp.toPx()
                 val w = size.width - arcPadX * 2f
                 val baseY = 430.dp.toPx()
                 val peakY = 172.dp.toPx()
@@ -192,12 +192,12 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
             }
 
             // Prayer Labels Seated Along Horizon Baseline
-            val arcPadDp = 116f
+            val arcPadDp = 128f
             val spanDp = 1920f - arcPadDp * 2f
             rows.forEachIndexed { i, p ->
                 val t = slots.getOrElse(i) { 0f }
                 val cx = arcPadDp + spanDp * t
-                val nameColor = if (p.isNext) sunColor else if (p.isPast) PAST else INK
+                val nameColor = if (p.isNext) sunColor else if (p.isPast) PAST else MUTED
                 val timeColor = if (p.isNext) INK else if (p.isPast) PAST else MUTED
                 Column(
                     Modifier.offset((cx - 68f).dp, 446.dp).width(136.dp),
@@ -214,16 +214,16 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
             // Islamic Midnight Label at Extreme Right (t = 1)
             val midName = if (m.english) "Midnight" else "منتصف الليل"
             val midTime = DateText.time(tEnd, c.zone)
-            val midNameColor = if (isMidnightNext) sunColor else if (isMidnightPast) PAST else INK
+            val midNameColor = if (isMidnightNext) sunColor else if (isMidnightPast) PAST else MUTED
             val midTimeColor = if (isMidnightNext) INK else if (isMidnightPast) PAST else MUTED
             val midCx = arcPadDp + spanDp
             Column(
-                Modifier.offset((midCx - 82f).dp, 446.dp).width(164.dp),
+                Modifier.offset((midCx - 110f).dp, 446.dp).width(220.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ar(
-                    midName, Fonts.Alexandria, 30, midNameColor,
-                    weight = 600, latin = Fonts.Manrope, latinSize = 24, latinWeight = 600, fit = true,
+                    midName, Fonts.Alexandria, 32, midNameColor,
+                    weight = 600, latin = Fonts.Manrope, latinSize = 25, latinWeight = 600, fit = true,
                 )
                 T(midTime, Fonts.Manrope, 23, midTimeColor, weight = if (isMidnightNext) 600 else 500)
             }
