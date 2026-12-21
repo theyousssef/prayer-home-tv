@@ -103,6 +103,12 @@ class HomeModel(private val app: App) {
         PrayerSchedule.dayAt(app.prefs, now)
     }
 
+    /** Previous night's Islamic midnight (start of today's 24-hour timeline). */
+    val prevMidnight: Instant by derivedStateOf {
+        prefsVersion
+        PrayerSchedule.midnightAfter(app.prefs, day.date.minusDays(1))
+    }
+
     /** Islamic midnight for today's night (halfway from today's Maghrib to tomorrow's Fajr). */
     val midnight: Instant by derivedStateOf {
         prefsVersion

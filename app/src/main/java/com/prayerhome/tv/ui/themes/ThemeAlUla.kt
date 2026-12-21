@@ -151,13 +151,12 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
     val sunColor = if (n.urgent) pal.red else pal.accent
     val rows = m.prayers
 
-    // Accurate proportional timeline from today's Fajr (t = 0) to Islamic midnight (t = 1)
-    val tStart = rows.firstOrNull()?.at
+    // Accurate 24-hour proportional timeline from previous Islamic midnight (t = 0) to today's Islamic midnight (t = 1)
+    val tStart = m.prevMidnight
     val tEnd = m.midnight
-    val totalSec = if (tStart != null) Duration.between(tStart, tEnd).seconds.coerceAtLeast(1L) else 1L
-    fun timeToT(at: Instant): Float = if (tStart != null) {
+    val totalSec = Duration.between(tStart, tEnd).seconds.coerceAtLeast(1L)
+    fun timeToT(at: Instant): Float =
         (Duration.between(tStart, at).seconds.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f)
-    } else 0f
 
     val slots = rows.map { timeToT(it.at) }
     val nowT = timeToT(m.now)
@@ -185,8 +184,10 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
             // Solar Arch Canvas
             Canvas(Modifier.fillMaxSize()) {
                 val rulePadX = 72.dp.toPx()
-                val arcPadX = 128.dp.toPx()
-                val w = size.width - arcPadX * 2f
+                val arcLeft = 72.dp.toPx()
+                val arcRight = size.width - 128.dp.toPx()
+                val w = arcRight - arcLeft
+                val midX = (arcLeft + arcRight) / 2f
                 val baseY = 430.dp.toPx()
                 val peakY = 172.dp.toPx()
 
@@ -195,8 +196,8 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
 
                 // Soft sunlit fill under the solar arch
                 val fillPath = Path().apply {
-                    moveTo(arcPadX, baseY)
-                    quadraticTo(size.width / 2f, 2f * peakY - baseY, size.width - arcPadX, baseY)
+                    moveTo(arcLeft, baseY)
+                    quadraticTo(midX, 2f * peakY - baseY, arcRight, baseY)
                     close()
                 }
                 drawPath(
@@ -206,8 +207,8 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
 
                 // Full curve track
                 val track = Path().apply {
-                    moveTo(arcPadX, baseY)
-                    quadraticTo(size.width / 2f, 2f * peakY - baseY, size.width - arcPadX, baseY)
+                    moveTo(arcLeft, baseY)
+                    quadraticTo(midX, 2f * peakY - baseY, arcRight, baseY)
                 }
                 drawPath(track, pal.track, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
 
@@ -215,10 +216,10 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                 if (nowT > 0.0005f) {
                     val steps = 64
                     val active = Path().apply {
-                        moveTo(arcPadX, baseY)
+                        moveTo(arcLeft, baseY)
                         for (s in 1..steps) {
                             val t = nowT * s / steps
-                            lineTo(arcPadX + w * t, solarY(t, baseY, peakY))
+                            lineTo(arcLeft + w * t, solarY(t, baseY, peakY))
                         }
                     }
                     drawPath(active, sunColor, style = Stroke(5.5.dp.toPx(), cap = StrokeCap.Round))
@@ -228,7 +229,7 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                 val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
                 rows.forEachIndexed { i, p ->
                     val t = slots.getOrElse(i) { 0f }
-                    val px = arcPadX + w * t
+                    val px = arcLeft + w * t
                     val py = solarY(t, baseY, peakY)
                     if (baseY - py > 1.dp.toPx()) {
                         drawLine(
@@ -245,35 +246,35 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                 }
 
                 // Extreme-right node for Islamic Midnight (t = 1)
-                val mx = arcPadX + w
                 val mr = if (isMidnightNext) 11.dp.toPx() else 8.dp.toPx()
-                drawCircle(if (isMidnightNext) sunColor else pal.bg, mr, Offset(mx, baseY))
-                drawCircle(if (isMidnightNext) sunColor else pal.muted, mr, Offset(mx, baseY), style = Stroke(3.5.dp.toPx()))
+                drawCircle(if (isMidnightNext) sunColor else pal.bg, mr, Offset(arcRight, baseY))
+                drawCircle(if (isMidnightNext) sunColor else pal.muted, mr, Offset(arcRight, baseY), style = Stroke(3.5.dp.toPx()))
 
                 // Live Sun Disc
-                val sx = arcPadX + w * nowT
+                val sx = arcLeft + w * nowT
                 val sy = solarY(nowT, baseY, peakY)
                 drawCircle(sunColor.copy(alpha = 0.22f), 32.dp.toPx(), Offset(sx, sy))
                 drawCircle(sunColor, 14.dp.toPx(), Offset(sx, sy))
             }
 
             // Prayer Labels Seated Along Horizon Baseline
-            val arcPadDp = 128f
-            val spanDp = 1920f - arcPadDp * 2f
+            val arcLeftDp = 72f
+            val arcRightDp = 1920f - 128f
+            val spanDp = arcRightDp - arcLeftDp
             rows.forEachIndexed { i, p ->
                 val t = slots.getOrElse(i) { 0f }
-                val cx = arcPadDp + spanDp * t
+                val cx = arcLeftDp + spanDp * t
                 val nameColor = if (p.isNext) sunColor else if (p.isPast) pal.past else pal.muted
                 val timeColor = if (p.isNext) pal.ink else if (p.isPast) pal.past else pal.muted
                 Column(
-                    Modifier.offset((cx - 68f).dp, 446.dp).width(136.dp),
+                    Modifier.offset((cx - 48f).dp, 446.dp).width(96.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Ar(
-                        p.name, Fonts.Alexandria, 32, nameColor,
-                        weight = 600, latin = Fonts.Manrope, latinSize = 25, latinWeight = 600, fit = true,
+                        p.name, Fonts.Alexandria, 26, nameColor,
+                        weight = 600, latin = Fonts.Manrope, latinSize = 21, latinWeight = 600, fit = true,
                     )
-                    T(p.time, Fonts.Manrope, 23, timeColor, weight = if (p.isNext) 600 else 500)
+                    T(p.time, Fonts.Manrope, 19, timeColor, weight = if (p.isNext) 600 else 500)
                 }
             }
 
@@ -282,16 +283,15 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
             val midTime = DateText.time(tEnd, c.zone)
             val midNameColor = if (isMidnightNext) sunColor else if (isMidnightPast) pal.past else pal.muted
             val midTimeColor = if (isMidnightNext) pal.ink else if (isMidnightPast) pal.past else pal.muted
-            val midCx = arcPadDp + spanDp
             Column(
-                Modifier.offset((midCx - 110f).dp, 446.dp).width(220.dp),
+                Modifier.offset((arcRightDp - 100f).dp, 446.dp).width(200.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ar(
-                    midName, Fonts.Alexandria, 32, midNameColor,
-                    weight = 600, latin = Fonts.Manrope, latinSize = 25, latinWeight = 600, fit = true,
+                    midName, Fonts.Alexandria, 26, midNameColor,
+                    weight = 600, latin = Fonts.Manrope, latinSize = 21, latinWeight = 600, fit = true,
                 )
-                T(midTime, Fonts.Manrope, 23, midTimeColor, weight = if (isMidnightNext) 600 else 500)
+                T(midTime, Fonts.Manrope, 19, midTimeColor, weight = if (isMidnightNext) 600 else 500)
             }
         }
 
