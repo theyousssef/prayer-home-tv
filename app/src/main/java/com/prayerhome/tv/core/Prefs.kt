@@ -29,8 +29,8 @@ class Prefs(context: Context) {
         if (ver < SETTINGS_VERSION) {
             val unknown = sp.all.keys.filter { it !in KEYS }
             if (unknown.isNotEmpty()) sp.edit().apply { unknown.forEach { remove(it) } }.apply()
-            // v2.4 replaced 5 themes and made Hijri Lunar Oasis (index 0) the default.
-            if (ver < 3) sp.edit().putInt("theme", 0).apply()
+            // v2.5 added Obsidian & Gold and made it (index 0) the default.
+            if (ver < 4) sp.edit().putInt("theme", 0).apply()
             sp.edit().putInt("settingsVersion", SETTINGS_VERSION).apply()
         }
     }
@@ -148,7 +148,7 @@ class Prefs(context: Context) {
         val CHIME_CHOICES = listOf(5, 10, 15, 20, 30)
 
         /** Bumped when a build stops using a setting or migrates defaults, so init runs once on upgrade. */
-        private const val SETTINGS_VERSION = 3
+        private const val SETTINGS_VERSION = 4
 
         /** Every key this class writes. A key that isn't here is a leftover from an older build. */
         private val KEYS: Set<String> = setOf(

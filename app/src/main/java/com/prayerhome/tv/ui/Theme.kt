@@ -15,6 +15,7 @@ import com.prayerhome.tv.ui.themes.ThemeAlUla
 import com.prayerhome.tv.ui.themes.ThemeAstrolabe
 import com.prayerhome.tv.ui.themes.ThemeDamascus
 import com.prayerhome.tv.ui.themes.ThemeLunar
+import com.prayerhome.tv.ui.themes.ThemeObsidianGold
 import com.prayerhome.tv.ui.themes.ThemeShiraz
 import com.prayerhome.tv.ui.themes.ThemeSwiss
 
@@ -72,6 +73,7 @@ class HomeTheme(
 
 val THEMES: List<HomeTheme> by lazy {
     listOf(
+        ThemeObsidianGold,
         ThemeLunar,
         Theme01, Theme02, Theme05, Theme06, Theme08,
         ThemeDamascus, ThemeAlUla, ThemeSwiss, ThemeAstrolabe, ThemeShiraz,
