@@ -253,8 +253,8 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                 // Live Sun Disc
                 val sx = arcLeft + w * nowT
                 val sy = solarY(nowT, baseY, peakY)
-                drawCircle(sunColor.copy(alpha = 0.22f), 32.dp.toPx(), Offset(sx, sy))
-                drawCircle(sunColor, 14.dp.toPx(), Offset(sx, sy))
+                drawCircle(sunColor.copy(alpha = 0.25f), 14.dp.toPx(), Offset(sx, sy))
+                drawCircle(sunColor, 6.5.dp.toPx(), Offset(sx, sy))
             }
 
             // Prayer Labels Seated Along Horizon Baseline
