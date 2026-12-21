@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.prayerhome.tv.core.DateText
 import com.prayerhome.tv.ui.AppArt
 import com.prayerhome.tv.ui.Ar
 import com.prayerhome.tv.ui.Focusable
@@ -44,6 +45,7 @@ import com.prayerhome.tv.ui.box
 import com.prayerhome.tv.ui.dashed
 import com.prayerhome.tv.ui.hex
 import java.time.Duration
+import java.time.Instant
 
 private val STONE = hex(0xEFE8DD)
 private val CARD = hex(0xFAF7F2)
@@ -83,17 +85,19 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
     val sunColor = if (n.urgent) RED else COPPER
     val rows = m.prayers
 
-    // Compute normalized position t in [0.06, 0.94] for current time across Fajr..Isha
+    // Accurate proportional timeline from today's Fajr (t = 0) to Islamic midnight (t = 1)
     val tStart = rows.firstOrNull()?.at
-    val tEnd = rows.lastOrNull()?.at
-    val nowT = if (tStart != null && tEnd != null) {
-        val total = Duration.between(tStart, tEnd).seconds.coerceAtLeast(1)
-        val elapsed = Duration.between(tStart, m.now).seconds
-        (0.06f + 0.88f * (elapsed.toFloat() / total.toFloat())).coerceIn(0.04f, 0.96f)
-    } else 0.55f
+    val tEnd = m.midnight
+    val totalSec = if (tStart != null) Duration.between(tStart, tEnd).seconds.coerceAtLeast(1L) else 1L
+    fun timeToT(at: Instant): Float = if (tStart != null) {
+        (Duration.between(tStart, at).seconds.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f)
+    } else 0f
 
-    // Normalized x slots for the 6 prayers along the full-width solar horizon
-    val slots = listOf(0.08f, 0.23f, 0.45f, 0.63f, 0.79f, 0.92f)
+    val slots = rows.map { timeToT(it.at) }
+    val nowT = timeToT(m.now)
+    val ishaAt = rows.lastOrNull()?.at
+    val isMidnightNext = ishaAt != null && !m.now.isBefore(ishaAt) && m.now.isBefore(tEnd)
+    val isMidnightPast = !m.now.isBefore(tEnd)
 
     Column(Modifier.fillMaxSize().background(STONE)) {
         // UPPER 52%: Expansive Sunlit Limestone + Edge-to-Edge Live Solar Elevation Curve
@@ -114,18 +118,19 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
 
             // Solar Arch Canvas
             Canvas(Modifier.fillMaxSize()) {
-                val padX = 72f
-                val w = size.width - padX * 2f
-                val baseY = 430f
-                val peakY = 172f
+                val rulePadX = 72.dp.toPx()
+                val arcPadX = 116.dp.toPx()
+                val w = size.width - arcPadX * 2f
+                val baseY = 430.dp.toPx()
+                val peakY = 172.dp.toPx()
 
                 // Baseline horizon rule
-                drawLine(LINE, Offset(padX, baseY), Offset(size.width - padX, baseY), 2f)
+                drawLine(LINE, Offset(rulePadX, baseY), Offset(size.width - rulePadX, baseY), 2.dp.toPx())
 
                 // Soft sunlit fill under the solar arch
                 val fillPath = Path().apply {
-                    moveTo(padX, baseY)
-                    quadraticTo(size.width / 2f, 2f * peakY - baseY, size.width - padX, baseY)
+                    moveTo(arcPadX, baseY)
+                    quadraticTo(size.width / 2f, 2f * peakY - baseY, size.width - arcPadX, baseY)
                     close()
                 }
                 drawPath(
@@ -135,63 +140,92 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
 
                 // Full curve track
                 val track = Path().apply {
-                    moveTo(padX, baseY)
-                    quadraticTo(size.width / 2f, 2f * peakY - baseY, size.width - padX, baseY)
+                    moveTo(arcPadX, baseY)
+                    quadraticTo(size.width / 2f, 2f * peakY - baseY, size.width - arcPadX, baseY)
                 }
-                drawPath(track, hex(0xCBBBA6), style = Stroke(3.5f, cap = StrokeCap.Round))
+                drawPath(track, hex(0xCBBBA6), style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
 
                 // Elapsed sunlit path up to nowT
-                val steps = 40
-                val active = Path().apply {
-                    moveTo(padX, baseY)
-                    for (s in 1..steps) {
-                        val t = nowT * s / steps
-                        lineTo(padX + w * t, solarY(t, baseY, peakY))
+                if (nowT > 0.0005f) {
+                    val steps = 64
+                    val active = Path().apply {
+                        moveTo(arcPadX, baseY)
+                        for (s in 1..steps) {
+                            val t = nowT * s / steps
+                            lineTo(arcPadX + w * t, solarY(t, baseY, peakY))
+                        }
                     }
+                    drawPath(active, sunColor, style = Stroke(5.5.dp.toPx(), cap = StrokeCap.Round))
                 }
-                drawPath(active, sunColor, style = Stroke(5.5f, cap = StrokeCap.Round))
 
                 // Vertical drop-lines & nodes for the 6 prayers
+                val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
                 rows.forEachIndexed { i, p ->
-                    val t = slots.getOrElse(i) { 0.5f }
-                    val px = padX + w * t
+                    val t = slots.getOrElse(i) { 0f }
+                    val px = arcPadX + w * t
                     val py = solarY(t, baseY, peakY)
-                    drawLine(
-                        if (p.isNext) sunColor else hex(0xC4B4A0),
-                        Offset(px, py),
-                        Offset(px, baseY),
-                        strokeWidth = if (p.isNext) 3.5f else 1.8f,
-                        pathEffect = if (p.isNext) null else PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-                    )
-                    drawCircle(if (p.isNext) sunColor else STONE, if (p.isNext) 11f else 8f, Offset(px, py))
-                    drawCircle(if (p.isNext) sunColor else MUTED, if (p.isNext) 11f else 8f, Offset(px, py), style = Stroke(3.5f))
+                    if (baseY - py > 1.dp.toPx()) {
+                        drawLine(
+                            if (p.isNext) sunColor else hex(0xC4B4A0),
+                            Offset(px, py),
+                            Offset(px, baseY),
+                            strokeWidth = if (p.isNext) 3.5.dp.toPx() else 1.8.dp.toPx(),
+                            pathEffect = if (p.isNext) null else dash,
+                        )
+                    }
+                    val r = if (p.isNext) 11.dp.toPx() else 8.dp.toPx()
+                    drawCircle(if (p.isNext) sunColor else STONE, r, Offset(px, py))
+                    drawCircle(if (p.isNext) sunColor else MUTED, r, Offset(px, py), style = Stroke(3.5.dp.toPx()))
                 }
 
+                // Extreme-right node for Islamic Midnight (t = 1)
+                val mx = arcPadX + w
+                val mr = if (isMidnightNext) 11.dp.toPx() else 8.dp.toPx()
+                drawCircle(if (isMidnightNext) sunColor else STONE, mr, Offset(mx, baseY))
+                drawCircle(if (isMidnightNext) sunColor else MUTED, mr, Offset(mx, baseY), style = Stroke(3.5.dp.toPx()))
+
                 // Live Sun Disc
-                val sx = padX + w * nowT
+                val sx = arcPadX + w * nowT
                 val sy = solarY(nowT, baseY, peakY)
-                drawCircle(sunColor.copy(alpha = 0.2f), 32f, Offset(sx, sy))
-                drawCircle(sunColor, 14f, Offset(sx, sy))
+                drawCircle(sunColor.copy(alpha = 0.2f), 32.dp.toPx(), Offset(sx, sy))
+                drawCircle(sunColor, 14.dp.toPx(), Offset(sx, sy))
             }
 
             // Prayer Labels Seated Along Horizon Baseline
-            val padX = 72f
-            val span = 1920f - padX * 2f
+            val arcPadDp = 116f
+            val spanDp = 1920f - arcPadDp * 2f
             rows.forEachIndexed { i, p ->
-                val t = slots.getOrElse(i) { 0.5f }
-                val cx = padX + span * t
+                val t = slots.getOrElse(i) { 0f }
+                val cx = arcPadDp + spanDp * t
                 val nameColor = if (p.isNext) sunColor else if (p.isPast) PAST else INK
                 val timeColor = if (p.isNext) INK else if (p.isPast) PAST else MUTED
                 Column(
-                    Modifier.offset((cx - 110f).dp, 446.dp).width(220.dp),
+                    Modifier.offset((cx - 68f).dp, 446.dp).width(136.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Ar(
-                        p.name, Fonts.Alexandria, 34, nameColor,
-                        weight = 600, latin = Fonts.Manrope, latinSize = 26, latinWeight = 600,
+                        p.name, Fonts.Alexandria, 32, nameColor,
+                        weight = 600, latin = Fonts.Manrope, latinSize = 25, latinWeight = 600, fit = true,
                     )
-                    T(p.time, Fonts.Manrope, 24, timeColor, weight = if (p.isNext) 600 else 500)
+                    T(p.time, Fonts.Manrope, 23, timeColor, weight = if (p.isNext) 600 else 500)
                 }
+            }
+
+            // Islamic Midnight Label at Extreme Right (t = 1)
+            val midName = if (m.english) "Midnight" else "منتصف الليل"
+            val midTime = DateText.time(tEnd, c.zone)
+            val midNameColor = if (isMidnightNext) sunColor else if (isMidnightPast) PAST else INK
+            val midTimeColor = if (isMidnightNext) INK else if (isMidnightPast) PAST else MUTED
+            val midCx = arcPadDp + spanDp
+            Column(
+                Modifier.offset((midCx - 82f).dp, 446.dp).width(164.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Ar(
+                    midName, Fonts.Alexandria, 30, midNameColor,
+                    weight = 600, latin = Fonts.Manrope, latinSize = 24, latinWeight = 600, fit = true,
+                )
+                T(midTime, Fonts.Manrope, 23, midTimeColor, weight = if (isMidnightNext) 600 else 500)
             }
         }
 
@@ -239,7 +273,7 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
 
             // Monolith 3: Live Match Ticker + Clean Pinned Apps + Tools
             Column(Modifier.weight(1.26f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                MatchesCard(nav, Modifier.fillMaxWidth().height(114.dp), radius = 22, bg = CARD, bgFocus = CARD_HI, border = LINE, focusBorder = COPPER) {
+                MatchesCard(nav, Modifier.fillMaxWidth().height(144.dp), radius = 22, bg = CARD, bgFocus = CARD_HI, border = LINE, focusBorder = COPPER) {
                     MatchesAlUla(m)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -257,7 +291,7 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester) {
                     }
                     repeat(3 - pinned.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     AlUlaToolBtn(Modifier.weight(1f).fillMaxHeight(), if (m.pinned.isEmpty()) first else null, Ico.GRID, "All apps", false, nav.apps)
                     AlUlaToolBtn(Modifier.weight(1f).fillMaxHeight(), null, Ico.MUSHAF, "Quran", true, nav.quran)
                     AlUlaToolBtn(Modifier.weight(1f).fillMaxHeight(), null, Ico.GEAR, "Settings", false, nav.settings)
@@ -282,8 +316,8 @@ private fun AlUlaToolBtn(modifier: Modifier, fr: FocusRequester?, ico: String, l
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(ico, if (f) COPPER_LIGHT else if (accent) COPPER else MUTED, 24, stroke = 1.6f)
-                T(label, Fonts.Manrope, 21, if (f) CARD else if (accent) COPPER else MUTED, weight = 600)
+                Icon(ico, if (f) COPPER_LIGHT else if (accent) COPPER else MUTED, 26, stroke = 1.6f)
+                T(label, Fonts.Manrope, 22, if (f) CARD else if (accent) COPPER else MUTED, weight = 600)
             }
         }
     }
