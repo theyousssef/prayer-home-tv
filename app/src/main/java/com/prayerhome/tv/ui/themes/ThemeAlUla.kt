@@ -425,7 +425,7 @@ private fun MatchesAlUlaHeroQueue(m: HomeModel, pal: AlUlaPalette, hero: Match, 
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                LeagueLogo(hero, 20)
+                LeagueLogo(hero, 24)
                 Spacer(Modifier.width(8.dp))
                 T(hero.league.uppercase(), Fonts.Manrope, 14, pal.muted, weight = 700, spacing = 0.14f, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
@@ -440,20 +440,20 @@ private fun MatchesAlUlaHeroQueue(m: HomeModel, pal: AlUlaPalette, hero: Match, 
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                    T(hero.home.name, Fonts.Manrope, 24, pal.ink, weight = 700, align = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
+                    T(hero.home.name, Fonts.Manrope, 26, pal.ink, weight = 700, align = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(10.dp))
-                    TeamLogoSafe(hero.home, 36)
+                    TeamLogoSafe(hero.home, 38)
                 }
                 Box(
                     Modifier.background(pal.redBg, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    T("${hero.homeScore} – ${hero.awayScore}", Fonts.Manrope, 36, pal.red, weight = 700)
+                    T("${hero.homeScore} – ${hero.awayScore}", Fonts.Manrope, 38, pal.red, weight = 700)
                 }
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
-                    TeamLogoSafe(hero.away, 36)
+                    TeamLogoSafe(hero.away, 38)
                     Spacer(Modifier.width(10.dp))
-                    T(hero.away.name, Fonts.Manrope, 24, pal.ink, weight = 700, modifier = Modifier.weight(1f, fill = false))
+                    T(hero.away.name, Fonts.Manrope, 26, pal.ink, weight = 700, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }
@@ -466,17 +466,17 @@ private fun MatchesAlUlaHeroQueue(m: HomeModel, pal: AlUlaPalette, hero: Match, 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        LeagueLogo(x, 20)
-                        Box(Modifier.width(1.dp).height(20.dp).background(pal.line))
+                        LeagueLogo(x, 24)
+                        Box(Modifier.width(1.dp).height(22.dp).background(pal.line))
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TeamLogoSafe(x.home, 24)
-                            T(x.home.name, Fonts.Manrope, 19, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                            TeamLogoSafe(x.home, 28)
+                            T(x.home.name, Fonts.Manrope, 21, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
                             T(
                                 if (x.hasScore) "${x.homeScore}–${x.awayScore}" else "vs",
                                 Fonts.Manrope, 16, if (x.hasScore) pal.accent else pal.muted, weight = if (x.hasScore) 700 else 500,
                             )
-                            TeamLogoSafe(x.away, 24)
-                            T(x.away.name, Fonts.Manrope, 19, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                            TeamLogoSafe(x.away, 28)
+                            T(x.away.name, Fonts.Manrope, 21, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
                         }
                         val rightText = if (x.state == MatchState.UPCOMING) m.matchTime(x) else x.statusLabel
                         val rightColor = if (x.state == MatchState.UPCOMING) pal.accent else pal.muted
@@ -501,40 +501,40 @@ private fun MatchesAlUlaSwissBoard(m: HomeModel, pal: AlUlaPalette, list: List<M
                 else -> pal.line
             }
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(end = 20.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 Box(
                     Modifier.width(5.dp).height(48.dp)
                         .background(railColor, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)),
                 )
-                LeagueLogo(x, 26)
-                Box(Modifier.width(1.dp).height(28.dp).background(pal.line))
+                LeagueLogo(x, 32)
+                Box(Modifier.width(1.dp).height(30.dp).background(pal.line))
                 Row(
                     Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TeamLogoSafe(x.home, 30)
-                    T(x.home.name, Fonts.Manrope, 23, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
-                    T("vs", Fonts.Manrope, 17, pal.muted, weight = 500)
-                    TeamLogoSafe(x.away, 30)
-                    T(x.away.name, Fonts.Manrope, 23, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                    TeamLogoSafe(x.home, 34)
+                    T(x.home.name, Fonts.Manrope, 25, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                    T("vs", Fonts.Manrope, 18, pal.muted, weight = 500)
+                    TeamLogoSafe(x.away, 34)
+                    T(x.away.name, Fonts.Manrope, 25, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     when (x.state) {
                         MatchState.LIVE -> {
-                            T("${x.homeScore} – ${x.awayScore}", Fonts.Manrope, 28, pal.red, weight = 700, align = TextAlign.End)
+                            T("${x.homeScore} – ${x.awayScore}", Fonts.Manrope, 30, pal.red, weight = 700, align = TextAlign.End)
                             T("LIVE · ${x.statusLabel}", Fonts.Manrope, 14, pal.red, weight = 700, spacing = 0.08f, align = TextAlign.End)
                         }
                         MatchState.UPCOMING -> {
-                            T(m.matchTimeOnly(x), Fonts.Manrope, 24, pal.accent, weight = 700, align = TextAlign.End)
+                            T(m.matchTimeOnly(x), Fonts.Manrope, 25, pal.accent, weight = 700, align = TextAlign.End)
                             T(m.matchDay(x).uppercase(), Fonts.Manrope, 14, pal.muted, weight = 700, spacing = 0.08f, align = TextAlign.End)
                         }
                         else -> {
                             if (x.hasScore) {
-                                T("${x.homeScore} – ${x.awayScore}", Fonts.Manrope, 28, pal.ink, weight = 700, align = TextAlign.End)
+                                T("${x.homeScore} – ${x.awayScore}", Fonts.Manrope, 30, pal.ink, weight = 700, align = TextAlign.End)
                                 val tag = if (x.status == "FT") "FULL TIME" else x.statusLabel.uppercase()
                                 T(tag, Fonts.Manrope, 14, pal.muted, weight = 700, spacing = 0.08f, align = TextAlign.End)
                             } else {

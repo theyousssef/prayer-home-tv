@@ -13,8 +13,9 @@ import java.net.URL
 
 /** Club badges: downloaded once, kept on disk forever and in a small memory cache. */
 class Logos(context: Context) {
+    private val assets = context.assets
     private val dir = File(context.filesDir, "logos").apply { mkdirs() }
-    private val mem = LruCache<String, ImageBitmap>(64)
+    private val mem = LruCache<String, ImageBitmap>(96)
 
     fun cached(img: String): ImageBitmap? = mem.get(img)
 
@@ -39,6 +40,11 @@ class Logos(context: Context) {
         if (key.isEmpty()) return null
         mem.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
+            val asset = match.leagueAsset
+            if (asset.isNotEmpty()) {
+                val bmp = runCatching { assets.open("leagues/$asset").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+                if (bmp != null) return@withContext bmp.also { mem.put(key, it) }
+            }
             val f = File(dir, key.replace('/', '_'))
             if (!f.exists()) {
                 val ok = match.leagueLogoUrl.isNotEmpty() && download(match.leagueLogoUrl, f)

@@ -69,9 +69,85 @@ data class Match(
     /** "67'", "HT", "FT", "Postponed" ... */
     val statusLabel: String get() = statusText(status)
 
+    /** Bundled official competition crest in `assets/leagues/`, matched from country/slug/league name. */
+    val leagueAsset: String get() {
+        val c = cat.lowercase()
+        val l = league.lowercase()
+        val s = scd.lowercase()
+        return when {
+            // Egypt
+            c == "egypt" || l.contains("egypt") -> when {
+                l.contains("super") || s.contains("super") -> "egy_super.png"
+                l.contains("league cup") || l.contains("rabta") || l.contains("capital") || s.contains("league-cup") || s.contains("capital") -> "egy_rabta.png"
+                l.contains("cup") || s.contains("cup") -> "egy_cup.png"
+                else -> "egy_league.png"
+            }
+            // CAF / Africa
+            l.contains("caf") || c == "africa" || c == "caf" -> when {
+                l.contains("confederation") || s.contains("confederation") -> "caf_cc.png"
+                l.contains("super") || s.contains("super") -> "caf_super.png"
+                l.contains("nations") || l.contains("afcon") || s.contains("nations") -> "afcon.png"
+                else -> "caf_cl.png"
+            }
+            // UEFA
+            l.contains("champions league") || s.contains("champions-league") -> "ucl.png"
+            l.contains("europa league") || s.contains("europa-league") -> "uel.png"
+            l.contains("conference league") || s.contains("conference-league") -> "uecl.png"
+            l.contains("uefa super") || s.contains("uefa-super") -> "uefa_super.png"
+            // FIFA
+            l.contains("club world") || s.contains("club-world") -> "fifa_cwc.png"
+            l.contains("world cup") || s.contains("world-cup") -> "fifa_wc.png"
+            // England
+            c == "england" -> when {
+                l.contains("fa cup") || s.contains("fa-cup") -> "eng_fa.png"
+                l.contains("efl") || l.contains("carabao") || l.contains("league cup") || s.contains("efl-cup") || s.contains("league-cup") -> "eng_efl.png"
+                l.contains("community") || l.contains("shield") || s.contains("community") -> "eng_shield.png"
+                l.contains("premier") || s.contains("premier-league") -> "eng_pl.png"
+                else -> ""
+            }
+            // Spain
+            c == "spain" -> when {
+                l.contains("copa del rey") || s.contains("copa-del-rey") -> "esp_cdr.png"
+                l.contains("super") || s.contains("super") -> "esp_super.png"
+                l.contains("laliga") || l.contains("la liga") || s.contains("laliga") -> "esp_laliga.png"
+                else -> ""
+            }
+            // Italy
+            c == "italy" -> when {
+                l.contains("super") || s.contains("super") -> "ita_super.png"
+                l.contains("coppa") || s.contains("coppa") -> "ita_coppa.png"
+                l.contains("serie a") || s.contains("serie-a") -> "ita_sa.png"
+                else -> ""
+            }
+            // Germany
+            c == "germany" -> when {
+                l.contains("super") || s.contains("super") -> "ger_super.png"
+                l.contains("pokal") || l.contains("cup") || s.contains("pokal") -> "ger_pokal.png"
+                l.contains("bundesliga") || s.contains("bundesliga") -> "ger_buli.png"
+                else -> ""
+            }
+            // France
+            c == "france" -> when {
+                l.contains("troph") || l.contains("super") || s.contains("trophee") || s.contains("super") -> "fra_super.png"
+                l.contains("coupe") || l.contains("cup") || s.contains("coupe") -> "fra_cdf.png"
+                l.contains("ligue 1") || s.contains("ligue-1") -> "fra_l1.png"
+                else -> ""
+            }
+            // Turkey
+            c == "turkey" || c == "turkiye" -> when {
+                l.contains("super cup") || l.contains("süper kupa") || s.contains("super-cup") -> "tur_super.png"
+                l.contains("cup") || l.contains("kupas") || s.contains("cup") -> "tur_cup.png"
+                l.contains("super lig") || l.contains("süper lig") || s.contains("super-lig") -> "tur_sl.png"
+                else -> ""
+            }
+            else -> ""
+        }
+    }
+
     val leagueLogoUrl get() = if (badge.isEmpty()) "" else "https://storage.lsmedia1.com/images/competition/medium/$badge"
     val leagueFlagUrl get() = if (cat.isEmpty()) "" else "https://static.livescore.com/i2/fh/$cat.jpg"
     val leagueLogoKey get() = when {
+        leagueAsset.isNotEmpty() -> "asset_$leagueAsset"
         badge.isNotEmpty() -> "comp_$badge"
         cat.isNotEmpty() -> "flag_$cat.jpg"
         else -> ""

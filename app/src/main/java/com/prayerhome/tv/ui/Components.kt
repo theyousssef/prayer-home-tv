@@ -360,19 +360,23 @@ fun TeamLogo(side: Side, size: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** A competition crest (or circular country flag fallback), cached on disk alongside club badges. */
+/** A competition crest (bundled official logo, LiveScore crest, or circular country flag fallback). */
 @Composable
 fun LeagueLogo(match: com.prayerhome.tv.football.Match, size: Int, modifier: Modifier = Modifier) {
     val logos = App.of(LocalContext.current).logos
     val key = match.leagueLogoKey
     val bmp by produceState(logos.cached(key), key) { value = logos.loadLeague(match) }
-    val isFlag = match.badge.isEmpty()
+    val isFlag = match.leagueAsset.isEmpty() && match.badge.isEmpty()
     Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
         bmp?.let {
             Image(
                 it,
                 match.league,
-                if (isFlag) Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape) else Modifier.fillMaxSize(),
+                when {
+                    isFlag -> Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape)
+                    match.leagueAsset == "egy_league.png" || match.leagueAsset == "caf_super.png" -> Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
+                    else -> Modifier.fillMaxSize()
+                },
                 contentScale = if (isFlag) ContentScale.Crop else ContentScale.Fit,
             )
         }
