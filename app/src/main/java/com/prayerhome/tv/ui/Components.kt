@@ -360,6 +360,25 @@ fun TeamLogo(side: Side, size: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/** A competition crest (or circular country flag fallback), cached on disk alongside club badges. */
+@Composable
+fun LeagueLogo(match: com.prayerhome.tv.football.Match, size: Int, modifier: Modifier = Modifier) {
+    val logos = App.of(LocalContext.current).logos
+    val key = match.leagueLogoKey
+    val bmp by produceState(logos.cached(key), key) { value = logos.loadLeague(match) }
+    val isFlag = match.badge.isEmpty()
+    Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
+        bmp?.let {
+            Image(
+                it,
+                match.league,
+                if (isFlag) Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape) else Modifier.fillMaxSize(),
+                contentScale = if (isFlag) ContentScale.Crop else ContentScale.Fit,
+            )
+        }
+    }
+}
+
 /** CSS `border-radius: rx rx b b / ry ry b b` — elliptical top corners, as the arched designs use. */
 fun archShape(rx: Float, ry: Float, bottom: Float = 0f): Shape = androidx.compose.foundation.shape.GenericShape { size, _ ->
     val x = minOf(rx, size.width / 2)

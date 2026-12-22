@@ -34,6 +34,21 @@ class Logos(context: Context) {
         }
     }
 
+    suspend fun loadLeague(match: Match): ImageBitmap? {
+        val key = match.leagueLogoKey
+        if (key.isEmpty()) return null
+        mem.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val f = File(dir, key.replace('/', '_'))
+            if (!f.exists()) {
+                val ok = match.leagueLogoUrl.isNotEmpty() && download(match.leagueLogoUrl, f)
+                if (!ok && match.leagueFlagUrl.isNotEmpty()) download(match.leagueFlagUrl, f)
+            }
+            val bmp = runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull()
+            bmp?.also { mem.put(key, it) }
+        }
+    }
+
     private fun download(url: String, f: File): Boolean = runCatching {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000

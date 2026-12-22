@@ -61,6 +61,7 @@ object LiveScore {
             val stage = s.optString("Sid")
             // The site uses the transliterated category ("turkiye"), which Ccd can spell differently ("turkey").
             val cat = s.optString("CnmT").ifEmpty { s.optString("Ccd") }
+            val badge = s.optString("badgeUrl")
             var league: String? = null
             for (j in 0 until events.length()) {
                 val e = events.getJSONObject(j)
@@ -89,6 +90,7 @@ object LiveScore {
                     stage = stage,
                     cat = cat,
                     scd = s.optString("Scd"),
+                    badge = badge,
                 )
             }
         }
@@ -135,13 +137,13 @@ object LiveScore {
         .put("id", m.id).put("k", m.kickoff.epochSecond)
         .put("h", sideJson(m.home)).put("a", sideJson(m.away))
         .put("hs", m.homeScore).put("as", m.awayScore)
-        .put("st", m.status).put("sc", m.statusCode).put("lg", m.league).put("cp", m.comp).put("sg", m.stage).put("ct", m.cat).put("sd", m.scd)
+        .put("st", m.status).put("sc", m.statusCode).put("lg", m.league).put("cp", m.comp).put("sg", m.stage).put("ct", m.cat).put("sd", m.scd).put("bg", m.badge)
 
     fun fromJson(o: JSONObject) = Match(
         o.getString("id"), Instant.ofEpochSecond(o.getLong("k")),
         sideFrom(o.getJSONObject("h")), sideFrom(o.getJSONObject("a")),
         o.optString("hs"), o.optString("as"), o.optString("st"), o.optInt("sc"), o.optString("lg"),
-        o.optString("cp"), o.optString("sg"), o.optString("ct"), o.optString("sd"),
+        o.optString("cp"), o.optString("sg"), o.optString("ct"), o.optString("sd"), o.optString("bg"),
     )
 
     private fun sideJson(s: Side) = JSONObject().put("i", s.id).put("n", s.name).put("s", s.short).put("m", s.img)

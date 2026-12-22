@@ -58,6 +58,8 @@ data class Match(
      * and their table can only be found by category + stage slug; see [standingsKey].
      */
     val scd: String = "",
+    /** Competition crest filename from LiveScore's stage `badgeUrl`, e.g. "2023-italian-super-cup.png". */
+    val badge: String = "",
 ) {
     val state: MatchState get() = stateOf(status, statusCode)
 
@@ -66,4 +68,12 @@ data class Match(
 
     /** "67'", "HT", "FT", "Postponed" ... */
     val statusLabel: String get() = statusText(status)
+
+    val leagueLogoUrl get() = if (badge.isEmpty()) "" else "https://storage.lsmedia1.com/images/competition/medium/$badge"
+    val leagueFlagUrl get() = if (cat.isEmpty()) "" else "https://static.livescore.com/i2/fh/$cat.jpg"
+    val leagueLogoKey get() = when {
+        badge.isNotEmpty() -> "comp_$badge"
+        cat.isNotEmpty() -> "flag_$cat.jpg"
+        else -> ""
+    }
 }
