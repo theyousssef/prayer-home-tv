@@ -41,7 +41,6 @@ import com.prayerhome.tv.ui.HomeModel
 import com.prayerhome.tv.ui.HomeTheme
 import com.prayerhome.tv.ui.Ico
 import com.prayerhome.tv.ui.Icon
-import com.prayerhome.tv.ui.LeagueLogo
 import com.prayerhome.tv.ui.Nav
 import com.prayerhome.tv.ui.PageStyle
 import com.prayerhome.tv.ui.T
@@ -425,8 +424,6 @@ private fun MatchesAlUlaHeroQueue(m: HomeModel, pal: AlUlaPalette, hero: Match, 
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                LeagueLogo(hero, 24)
-                Spacer(Modifier.width(8.dp))
                 T(hero.league.uppercase(), Fonts.Manrope, 14, pal.muted, weight = 700, spacing = 0.14f, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
                 Row(
@@ -462,12 +459,10 @@ private fun MatchesAlUlaHeroQueue(m: HomeModel, pal: AlUlaPalette, hero: Match, 
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 queue.forEachIndexed { idx, x ->
                     Row(
-                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp),
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        LeagueLogo(x, 24)
-                        Box(Modifier.width(1.dp).height(22.dp).background(pal.line))
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TeamLogoSafe(x.home, 28)
                             T(x.home.name, Fonts.Manrope, 21, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
@@ -501,26 +496,28 @@ private fun MatchesAlUlaSwissBoard(m: HomeModel, pal: AlUlaPalette, list: List<M
                 else -> pal.line
             }
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(end = 18.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(end = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     Modifier.width(5.dp).height(48.dp)
                         .background(railColor, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)),
                 )
-                LeagueLogo(x, 32)
-                Box(Modifier.width(1.dp).height(30.dp).background(pal.line))
-                Row(
-                    Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TeamLogoSafe(x.home, 34)
-                    T(x.home.name, Fonts.Manrope, 25, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
-                    T("vs", Fonts.Manrope, 18, pal.muted, weight = 500)
-                    TeamLogoSafe(x.away, 34)
-                    T(x.away.name, Fonts.Manrope, 25, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        TeamLogoSafe(x.home, 34)
+                        T(x.home.name, Fonts.Manrope, 25, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                        T("vs", Fonts.Manrope, 18, pal.muted, weight = 500)
+                        TeamLogoSafe(x.away, 34)
+                        T(x.away.name, Fonts.Manrope, 25, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                    }
+                    if (x.league.isNotEmpty()) {
+                        T(x.league.uppercase(), Fonts.Manrope, 13, pal.muted, weight = 600, spacing = 0.1f)
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     when (x.state) {
