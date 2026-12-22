@@ -30,8 +30,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.prayerhome.tv.core.DateText
+import com.prayerhome.tv.football.Match
+import com.prayerhome.tv.football.MatchState
 import com.prayerhome.tv.ui.AppArt
 import com.prayerhome.tv.ui.Ar
+import com.prayerhome.tv.ui.Dot
 import com.prayerhome.tv.ui.Focusable
 import com.prayerhome.tv.ui.Fonts
 import com.prayerhome.tv.ui.HomeModel
@@ -338,18 +341,18 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                 )
             }
 
-            // Monolith 3: Live Match Ticker + Clean Pinned Apps + Tools
-            Column(Modifier.weight(1.26f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                MatchesCard(nav, Modifier.fillMaxWidth().height(144.dp), radius = 22, bg = pal.card, bgFocus = pal.cardHi, border = pal.line, focusBorder = pal.accent) {
+            // Monolith 3: Expanded Multi-Match Scoreboard + 16:9 Pinned Apps + Compact Tools
+            Column(Modifier.weight(1.26f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                MatchesCard(nav, Modifier.weight(1f).fillMaxWidth(), radius = 24, bg = pal.card, bgFocus = pal.cardHi, border = pal.line, focusBorder = pal.accent) {
                     MatchesAlUla(m, pal)
                 }
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth().height(114.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val pinned = m.pinned.take(3)
                     pinned.forEachIndexed { idx, app ->
                         Focusable(Modifier.weight(1f).fillMaxHeight(), onClick = { nav.launch(app) }, focusRequester = if (idx == 0) first else null) { f ->
                             Box(
-                                Modifier.matchParentSize().scale(if (f) 1.04f else 1f)
-                                    .box(if (f) pal.focusBg else pal.card, if (f) pal.accent else pal.line, if (f) 3.dp else 1.5.dp, RoundedCornerShape(22.dp)),
+                                Modifier.matchParentSize().scale(if (f) 1.03f else 1f)
+                                    .box(if (f) pal.focusBg else pal.card, if (f) pal.accent else pal.line, if (f) 3.dp else 1.5.dp, RoundedCornerShape(18.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 AppArt(app, Fonts.Manrope, 21, if (f) pal.focusText else pal.ink, 18, wide = false, labelWeight = 600)
@@ -358,7 +361,7 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                     }
                     repeat(3 - pinned.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth().height(68.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     AlUlaToolBtn(Modifier.weight(1f).fillMaxHeight(), if (m.pinned.isEmpty()) first else null, Ico.GRID, "All apps", false, pal, nav.apps)
                     AlUlaToolBtn(Modifier.weight(1f).fillMaxHeight(), null, Ico.MUSHAF, "Quran", true, pal, nav.quran)
                     AlUlaToolBtn(Modifier.weight(1f).fillMaxHeight(), null, Ico.GEAR, "Settings", false, pal, nav.settings)
@@ -371,20 +374,20 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
 @Composable
 private fun AlUlaToolBtn(modifier: Modifier, fr: FocusRequester?, ico: String, label: String, accent: Boolean, pal: AlUlaPalette, onClick: () -> Unit) {
     Focusable(modifier, onClick = onClick, focusRequester = fr) { f ->
-        val shape = RoundedCornerShape(18.dp)
+        val shape = RoundedCornerShape(16.dp)
         Box(
             Modifier.matchParentSize().scale(if (f) 1.04f else 1f).let {
                 when {
                     f -> it.box(pal.focusBg, pal.accent, 3.dp, shape)
                     accent -> it.box(pal.card, pal.accent, 2.dp, shape)
-                    else -> it.dashed(pal.dash, 18.dp)
+                    else -> it.dashed(pal.dash, 16.dp)
                 }
             },
             contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(ico, if (f) pal.accentLight else if (accent) pal.accent else pal.muted, 26, stroke = 1.6f)
-                T(label, Fonts.Manrope, 22, if (f) pal.focusText else if (accent) pal.accent else pal.muted, weight = 600)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Icon(ico, if (f) pal.accentLight else if (accent) pal.accent else pal.muted, 21, stroke = 1.6f)
+                T(label, Fonts.Manrope, 19, if (f) pal.focusText else if (accent) pal.accent else pal.muted, weight = 600)
             }
         }
     }
@@ -392,16 +395,151 @@ private fun AlUlaToolBtn(modifier: Modifier, fr: FocusRequester?, ico: String, l
 
 @Composable
 private fun MatchesAlUla(m: HomeModel, pal: AlUlaPalette) {
-    val list = m.homeMatches
-    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        if (list.isEmpty()) {
+    val list = m.homeMatches.take(3)
+    if (list.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             NoMatches(m, Fonts.Manrope, 22, pal.muted)
-        } else {
-            val x = list.first()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                StatusChip(x, m, Fonts.Manrope, 18, pal.red, pal.red, pal.redBg, pal.muted, pal.accent)
-                BigScoreLine(x, Modifier.weight(1f), Fonts.Manrope, 23, pal.ink, Fonts.Manrope, 30, 600, pal.accent, pal.muted, logo = 30, nameWeight = 600)
-                T("›", Fonts.Manrope, 30, pal.accent, weight = 600, align = TextAlign.End)
+        }
+        return
+    }
+    val liveCount = list.count { it.isLive }
+    if (liveCount == 1) {
+        // Style 2: Featured Hero (single live match) + Compact Queue (up to 2 closest)
+        val hero = list.first { it.isLive }
+        val queue = list.filter { it.id != hero.id }.take(2)
+        MatchesAlUlaHeroQueue(m, pal, hero, queue)
+    } else {
+        // Style 5: Swiss Stadium Board (0 live matches, all past, or 2+ live matches)
+        MatchesAlUlaSwissBoard(m, pal, list)
+    }
+}
+
+@Composable
+private fun MatchesAlUlaHeroQueue(m: HomeModel, pal: AlUlaPalette, hero: Match, queue: List<Match>) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(if (queue.isEmpty()) 1f else 1.25f).fillMaxWidth()
+                .background(pal.cardHi)
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                T(hero.league.uppercase(), Fonts.Manrope, 14, pal.muted, weight = 700, spacing = 0.14f, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    Modifier.background(pal.redBg, RoundedCornerShape(999.dp)).padding(horizontal = 11.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Dot(pal.red, 8)
+                    T("LIVE · ${hero.statusLabel}", Fonts.Manrope, 14, pal.red, weight = 700, spacing = 0.06f)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                    T(hero.home.name, Fonts.Manrope, 23, pal.ink, weight = 700, align = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(10.dp))
+                    TeamLogoSafe(hero.home, 34)
+                }
+                Box(
+                    Modifier.background(pal.redBg, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    T("${hero.homeScore} – ${hero.awayScore}", Fonts.Manrope, 34, pal.red, weight = 700)
+                }
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+                    TeamLogoSafe(hero.away, 34)
+                    Spacer(Modifier.width(10.dp))
+                    T(hero.away.name, Fonts.Manrope, 23, pal.ink, weight = 700, modifier = Modifier.weight(1f, fill = false))
+                }
+            }
+        }
+        if (queue.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+                queue.forEachIndexed { idx, x ->
+                    Row(
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TeamLogoSafe(x.home, 22)
+                            T(x.home.name, Fonts.Manrope, 18, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                            T(
+                                if (x.hasScore) "${x.homeScore}–${x.awayScore}" else "vs",
+                                Fonts.Manrope, 15, if (x.hasScore) pal.accent else pal.muted, weight = if (x.hasScore) 700 else 500,
+                            )
+                            TeamLogoSafe(x.away, 22)
+                            T(x.away.name, Fonts.Manrope, 18, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                        }
+                        val rightText = if (x.state == MatchState.UPCOMING) m.matchTime(x) else x.statusLabel
+                        val rightColor = if (x.state == MatchState.UPCOMING) pal.accent else pal.muted
+                        T(rightText, Fonts.Manrope, 16, rightColor, weight = 700, align = TextAlign.End)
+                    }
+                    if (idx < queue.lastIndex) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchesAlUlaSwissBoard(m: HomeModel, pal: AlUlaPalette, list: List<Match>) {
+    Column(Modifier.fillMaxSize()) {
+        list.forEachIndexed { idx, x ->
+            val railColor = when (x.state) {
+                MatchState.LIVE -> pal.red
+                MatchState.UPCOMING -> pal.accent
+                else -> pal.line
+            }
+            Row(
+                Modifier.weight(1f).fillMaxWidth().padding(end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier.width(5.dp).height(44.dp)
+                        .background(railColor, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TeamLogoSafe(x.home, 22)
+                        T(x.home.name, Fonts.Manrope, 20, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                        T("vs", Fonts.Manrope, 15, pal.muted, weight = 500)
+                        TeamLogoSafe(x.away, 22)
+                        T(x.away.name, Fonts.Manrope, 20, pal.ink, weight = 600, modifier = Modifier.weight(1f, fill = false))
+                    }
+                    if (x.league.isNotEmpty()) {
+                        T(x.league.uppercase(), Fonts.Manrope, 13, pal.muted, weight = 600, spacing = 0.1f)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    when (x.state) {
+                        MatchState.LIVE -> {
+                            T("${x.homeScore} – ${x.awayScore}", Fonts.Manrope, 23, pal.red, weight = 700, align = TextAlign.End)
+                            T("LIVE · ${x.statusLabel}", Fonts.Manrope, 13, pal.red, weight = 700, spacing = 0.08f, align = TextAlign.End)
+                        }
+                        MatchState.UPCOMING -> {
+                            T(m.matchTimeOnly(x), Fonts.Manrope, 20, pal.accent, weight = 700, align = TextAlign.End)
+                            T(m.matchDay(x).uppercase(), Fonts.Manrope, 13, pal.muted, weight = 700, spacing = 0.08f, align = TextAlign.End)
+                        }
+                        else -> {
+                            if (x.hasScore) {
+                                T("${x.homeScore} – ${x.awayScore}", Fonts.Manrope, 23, pal.ink, weight = 700, align = TextAlign.End)
+                                val tag = if (x.status == "FT") "FULL TIME" else x.statusLabel.uppercase()
+                                T(tag, Fonts.Manrope, 13, pal.muted, weight = 700, spacing = 0.08f, align = TextAlign.End)
+                            } else {
+                                T(x.statusLabel.uppercase(), Fonts.Manrope, 16, pal.muted, weight = 700, align = TextAlign.End)
+                            }
+                        }
+                    }
+                }
+            }
+            if (idx < list.lastIndex) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
             }
         }
     }
