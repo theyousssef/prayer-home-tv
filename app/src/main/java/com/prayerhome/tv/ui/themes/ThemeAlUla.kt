@@ -152,11 +152,12 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
     val c = m.clock
     val n = m.next
     val sunColor = if (n.urgent) pal.red else pal.accent
-    val rows = m.prayers
+    val cycle = m.cycle
+    val rows = cycle.prayers
 
-    // Accurate 24-hour proportional timeline from previous Islamic midnight (t = 0) to today's Islamic midnight (t = 1)
-    val tStart = m.prevMidnight
-    val tEnd = m.midnight
+    // Accurate 24-hour proportional timeline from cycle start (Islamic midnight, t = 0) to cycle end (next Islamic midnight, t = 1)
+    val tStart = cycle.start
+    val tEnd = cycle.end
     val totalSec = Duration.between(tStart, tEnd).seconds.coerceAtLeast(1L)
     fun timeToT(at: Instant): Float =
         (Duration.between(tStart, at).seconds.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f)

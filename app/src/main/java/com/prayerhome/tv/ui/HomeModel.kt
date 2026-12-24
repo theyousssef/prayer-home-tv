@@ -43,6 +43,13 @@ data class PrayerRow(
 )
 
 @Immutable
+data class IslamicCycle(
+    val start: Instant,
+    val end: Instant,
+    val prayers: List<PrayerRow>,
+)
+
+@Immutable
 data class NextView(
     val heading: String,    // "NEXT PRAYER", or what the midnight / sunrise countdown is
     val name: String,       // Arabic or English
@@ -103,16 +110,36 @@ class HomeModel(private val app: App) {
         PrayerSchedule.dayAt(app.prefs, now)
     }
 
-    /** Previous night's Islamic midnight (start of today's 24-hour timeline). */
-    val prevMidnight: Instant by derivedStateOf {
+    /**
+     * Active 24-hour Islamic-midnight-to-Islamic-midnight cycle containing [now].
+     * Advances immediately at Islamic midnight (even before 00:00 in winter or after 00:00 in summer)
+     * so the solar timeline wraps smoothly to the left without stalling until civil midnight.
+     */
+    val cycle: IslamicCycle by derivedStateOf {
         prefsVersion
-        PrayerSchedule.midnightAfter(app.prefs, day.date.minusDays(1))
-    }
-
-    /** Islamic midnight for today's night (halfway from today's Maghrib to tomorrow's Fajr). */
-    val midnight: Instant by derivedStateOf {
-        prefsVersion
-        PrayerSchedule.midnightAfter(app.prefs, day.date)
+        val d = day
+        val en = english
+        val mPrev = PrayerSchedule.midnightAfter(app.prefs, d.date.minusDays(1))
+        val mToday = PrayerSchedule.midnightAfter(app.prefs, d.date)
+        val (cycleDate, start, end) = when {
+            !now.isBefore(mToday) -> Triple(d.date.plusDays(1), mToday, PrayerSchedule.midnightAfter(app.prefs, d.date.plusDays(1)))
+            now.isBefore(mPrev) -> Triple(d.date.minusDays(1), PrayerSchedule.midnightAfter(app.prefs, d.date.minusDays(2)), mPrev)
+            else -> Triple(d.date, mPrev, mToday)
+        }
+        val slots = if (cycleDate == d.date) d.slots else PrayerSchedule.slotsFor(app.prefs, cycleDate)
+        val rows = slots.map { s ->
+            PrayerRow(
+                prayer = s.prayer,
+                name = s.prayer.label(en),
+                time = DateText.time(s.at, d.zone),
+                timeShort = DateText.timeNoAmPm(s.at, d.zone),
+                ampm = DateText.ampm(s.at, d.zone),
+                at = s.at,
+                isNext = s.at == d.next.at,
+                isPast = s.at <= now && s.at != d.next.at,
+            )
+        }
+        IslamicCycle(start, end, rows)
     }
 
     val clock: ClockView by derivedStateOf {

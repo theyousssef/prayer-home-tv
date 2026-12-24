@@ -12,8 +12,8 @@ android {
         applicationId = "com.prayerhome.tv"
         minSdk = 28
         targetSdk = 34
-        versionCode = 26
-        versionName = "2.6.3"
+        versionCode = 27
+        versionName = "2.6.4"
     }
 
     buildTypes {
