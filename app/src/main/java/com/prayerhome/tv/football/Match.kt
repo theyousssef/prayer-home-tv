@@ -7,8 +7,15 @@ data class Side(val id: String, val name: String, val short: String, val img: St
      * livescore.com's own badge host. It serves both "enet/…" and the newer "teambadge/…" images
      * (Chelsea, Liverpool, Spurs…); the older lsm-static host only has the enet ones.
      */
-    val logoUrl get() = if (img.isEmpty()) "" else "https://storage.lsmedia1.com/images/team/medium/$img"
-    val logoUrlOld get() = if (img.isEmpty()) "" else "https://lsm-static-prod.livescore.com/medium/$img"
+    val logoUrl get() = when {
+        img.isEmpty() -> ""
+        img.startsWith("http://") || img.startsWith("https://") -> img
+        else -> "https://storage.lsmedia1.com/images/team/medium/$img"
+    }
+    val logoUrlOld get() = when {
+        img.isEmpty() || img.startsWith("http://") || img.startsWith("https://") -> ""
+        else -> "https://lsm-static-prod.livescore.com/medium/$img"
+    }
 }
 
 enum class MatchState { UPCOMING, LIVE, FINISHED, OFF }

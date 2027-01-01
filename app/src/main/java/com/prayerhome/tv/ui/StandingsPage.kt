@@ -178,7 +178,7 @@ fun StandingsScreen(s: PageStyle, m: HomeModel, match: Match, onBack: () -> Unit
             val due = first || Duration.between(lastFull, now).seconds >= LIVE_EVERY_MS / 1000
             if ((onPitch || nearKickoff || justFinished || mustLoad) && due) {
                 refreshing = true
-                val fresh = runCatching { repo.refresh(key) }.getOrNull()
+                val fresh = runCatching { repo.refresh(shown) }.getOrNull()
                 refreshing = false
                 lastFull = now
                 if (fresh != null) {
@@ -272,21 +272,53 @@ fun StandingsScreen(s: PageStyle, m: HomeModel, match: Match, onBack: () -> Unit
                 }
             }
 
-            when {
-                // A few of LiveScore's small feeds (Egypt's League Cup, for one) carry no competition id.
-                key.isEmpty() -> EmptyState(s, "No standings for this competition yet", Modifier.weight(1f))
-                d == null && !failed -> LoadingState(s, match.league, Modifier.weight(1f))
-                d == null -> ErrorState(s, Modifier.weight(1f)) { failed = false; retry++ }
-                mode == StandingsMode.TABLE -> TableView(
-                    s, m, d,
-                    stageIdx.takeIf { it in d.tables.indices } ?: stageFor(d.tables, match.league, match.stage),
-                    shown,
-                    goals,
-                    goalsMissing,
-                    onBack,
-                    Modifier.weight(1f),
+            val leftFocus = remember { FocusRequester() }
+            val cardFocus = remember { FocusRequester() }
+            val activeStageIndex = if (d != null && d.tables.isNotEmpty()) {
+                stageIdx.takeIf { it in d.tables.indices } ?: stageFor(d.tables, match.league, match.stage)
+            } else 0
+            val activeStage = d?.tables?.getOrNull(activeStageIndex)
+            val isLeaguePhase = mode == StandingsMode.TABLE && activeStage?.groups?.any { it.rows.size == 36 } == true
+            val hasLeftFocusable = (d != null && (hasTable || hasBracket)) || (d == null && failed)
+
+            LaunchedEffect(hasLeftFocusable, key) {
+                if (!hasLeftFocusable) {
+                    delay(80)
+                    runCatching { cardFocus.requestFocus() }
+                }
+            }
+
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    when {
+                        key.isEmpty() -> EmptyState(s, "No standings for this competition yet", Modifier.fillMaxSize())
+                        d == null && !failed -> LoadingState(s, match.league, Modifier.fillMaxSize())
+                        d == null -> ErrorState(s, leftFocus, Modifier.fillMaxSize()) { failed = false; retry++ }
+                        mode == StandingsMode.TABLE -> TableView(
+                            s, m, d,
+                            activeStageIndex,
+                            shown,
+                            leftFocus,
+                            cardFocus,
+                            onBack,
+                            Modifier.fillMaxSize(),
+                        )
+                        else -> BracketView(s, m, d, drawIdx, shown, leftFocus, cardFocus, onBack, Modifier.fillMaxSize())
+                    }
+                }
+                Spacer(Modifier.width(36.dp))
+                MatchSideCard(
+                    s, m, shown, goals, goalsMissing, isLeaguePhase,
+                    focusReq = cardFocus,
+                    onLeft = {
+                        if (hasLeftFocusable) {
+                            if (runCatching { leftFocus.requestFocus() }.isFailure) onBack()
+                        } else {
+                            onBack()
+                        }
+                    },
+                    modifier = Modifier.width(500.dp).fillMaxHeight(),
                 )
-                else -> BracketView(s, m, d, drawIdx, shown, onBack, Modifier.weight(1f))
             }
         }
     }
@@ -333,9 +365,8 @@ private fun LoadingState(s: PageStyle, competition: String, modifier: Modifier) 
 }
 
 @Composable
-private fun ErrorState(s: PageStyle, modifier: Modifier, onRetry: () -> Unit) {
-    val retry = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(60); runCatching { retry.requestFocus() } }
+private fun ErrorState(s: PageStyle, focusReq: FocusRequester, modifier: Modifier, onRetry: () -> Unit) {
+    LaunchedEffect(Unit) { delay(60); runCatching { focusReq.requestFocus() } }
     Column(
         modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -345,7 +376,7 @@ private fun ErrorState(s: PageStyle, modifier: Modifier, onRetry: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         T("Check the TV's connection, then try again.", s.body, 24, s.muted)
         Spacer(Modifier.height(28.dp))
-        Pill(s, focusRequester = retry, onClick = onRetry) { focused ->
+        Pill(s, focusRequester = focusReq, onClick = onRetry) { focused ->
             Icon(Ico.REFRESH, if (focused) s.accent else s.muted, 22)
             Spacer(Modifier.width(10.dp))
             T("Try again", s.body, 24, if (focused) s.text else s.muted)
@@ -388,8 +419,8 @@ private fun TableView(
     c: Competition,
     stageIndex: Int,
     focusMatch: Match,
-    goals: List<Goal>?,
-    goalsMissing: Boolean,
+    focusReq: FocusRequester,
+    cardFocus: FocusRequester,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -398,10 +429,18 @@ private fun TableView(
         return
     }
     val stage = c.tables[stageIndex.coerceIn(0, c.tables.lastIndex)]
-    val opened = remember(focusMatch.id) { setOf(focusMatch.home.id, focusMatch.away.id) }
+    val openedIds = remember(focusMatch.id) { setOf(focusMatch.home.id, focusMatch.away.id) }
+    val openedNames = remember(focusMatch.id) {
+        listOf(focusMatch.home.name, focusMatch.away.name).map { normTeam(it) }.filter { it.isNotEmpty() }
+    }
+    fun isOpenedRow(row: com.prayerhome.tv.football.TableRow): Boolean {
+        if (row.teamId in openedIds) return true
+        if (!row.teamId.startsWith("espn:")) return false
+        val n = normTeam(row.name)
+        return openedNames.any { it == n || it.contains(n) || n.contains(it) }
+    }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val focusReq = remember { FocusRequester() }
     val rowPx = with(LocalDensity.current) { ROW_STEP.dp.toPx() }
     val showGroups = stage.groups.size > 1
     // Focus moves into the table once; picking another stage keeps focus on that picker.
@@ -409,14 +448,14 @@ private fun TableView(
 
     // Where your two teams sit in the flattened list (section labels and cut lines count as items),
     // so the list can open on them without putting a focus box around them.
-    val openedIndex = remember(stage, opened) {
+    val openedIndex = remember(stage, openedIds) {
         var idx = 0
         var found = -1
         stage.groups.forEach { group ->
             if (showGroups) idx++
             val cuts = if (group.rows.size == 36) LEAGUE_PHASE_CUTS else emptySet()
             group.rows.forEachIndexed { i, row ->
-                if (found < 0 && row.teamId in opened) found = idx
+                if (found < 0 && isOpenedRow(row)) found = idx
                 idx++
                 if (i + 1 in cuts) idx++
             }
@@ -440,55 +479,55 @@ private fun TableView(
         }
     }
 
-    Row(modifier.fillMaxWidth()) {
-        Column(Modifier.width(TABLE_W).fillMaxHeight()) {
-            TableHeaderRow(s)
-            Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier.fillMaxWidth().weight(1f).clipToBounds()
-                    .focusRequester(focusReq)
-                    .onKeyEvent { e -> tableKeys(e, list, scope, rowPx, onBack) }
-                    .focusable(),
+    Column(modifier.fillMaxHeight()) {
+        TableHeaderRow(s)
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier.width(TABLE_W).weight(1f).clipToBounds()
+                .focusRequester(focusReq)
+                .onKeyEvent { e -> tableKeys(e, list, scope, rowPx, cardFocus, onBack) }
+                .focusable(),
+        ) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = list,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+                contentPadding = PaddingValues(bottom = 8.dp, start = 2.dp, end = 2.dp),
             ) {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    state = list,
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp, start = 2.dp, end = 2.dp),
-                ) {
-                    stage.groups.forEachIndexed { gi, group ->
-                        val cuts = if (group.rows.size == 36) LEAGUE_PHASE_CUTS else emptySet()
-                        if (showGroups) {
-                            item(key = "g$gi") {
-                                SectionLabel(s, group.name.uppercase(), Modifier.padding(top = 8.dp, bottom = 2.dp))
-                            }
+                stage.groups.forEachIndexed { gi, group ->
+                    val cuts = if (group.rows.size == 36) LEAGUE_PHASE_CUTS else emptySet()
+                    if (showGroups) {
+                        item(key = "g$gi") {
+                            SectionLabel(s, group.name.uppercase(), Modifier.padding(top = 8.dp, bottom = 2.dp))
                         }
-                        group.rows.forEachIndexed { i, row ->
-                            item(key = "r$gi-$i-${row.teamId}") {
-                                TeamLine(s, row, c.live.teams[row.teamId], row.teamId in opened)
-                            }
-                            if (i + 1 in cuts) {
-                                item(key = "cut$gi-$i") {
-                                    CutLine(s, if (i + 1 == 8) "TOP 8 · ROUND OF 16" else "25–36 · OUT")
-                                }
+                    }
+                    group.rows.forEachIndexed { i, row ->
+                        item(key = "r$gi-$i-${row.teamId}") {
+                            TeamLine(s, row, c.live.teams[row.teamId], isOpenedRow(row))
+                        }
+                        if (i + 1 in cuts) {
+                            item(key = "cut$gi-$i") {
+                                CutLine(s, if (i + 1 == 8) "TOP 8 · ROUND OF 16" else "25–36 · OUT")
                             }
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.width(40.dp))
-        MatchSideCard(s, m, focusMatch, goals, goalsMissing, stage, focusReq, Modifier.width(500.dp).fillMaxHeight())
     }
 }
 
-/** Up / Down scroll the table; at either end the key is left alone so focus can reach the tabs. */
-private fun tableKeys(e: KeyEvent, list: LazyListState, scope: CoroutineScope, rowPx: Float, onBack: () -> Unit): Boolean {
+private fun normTeam(name: String): String =
+    name.lowercase().replace(Regex("[^a-z0-9]"), "")
+
+/** Up / Down scroll the table; Right moves to the match card; Left returns to Matches. */
+private fun tableKeys(e: KeyEvent, list: LazyListState, scope: CoroutineScope, rowPx: Float, cardFocus: FocusRequester, onBack: () -> Unit): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     val mult = 1 + e.nativeKeyEvent.repeatCount.coerceAtMost(5)
     return when (e.key) {
         // The table has nothing to its left, so Left goes back to the matches.
         Key.DirectionLeft -> { onBack(); true }
+        Key.DirectionRight -> { runCatching { cardFocus.requestFocus() }; true }
         Key.DirectionUp -> if (!list.canScrollBackward) false else {
             scope.launch { list.scrollBy(-rowPx * mult) }
             true
@@ -513,8 +552,9 @@ private fun MatchSideCard(
     match: Match,
     goals: List<Goal>?,
     goalsMissing: Boolean,
-    stage: com.prayerhome.tv.football.TableStage,
-    tableFocus: FocusRequester,
+    isLeaguePhase: Boolean,
+    focusReq: FocusRequester,
+    onLeft: () -> Unit,
     modifier: Modifier,
 ) {
     // Straight from the live feed: the same score, minute and state the matches list shows.
@@ -524,7 +564,6 @@ private fun MatchSideCard(
     val label = match.statusLabel
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val focusReq = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val step = with(LocalDensity.current) { 96.dp.toPx() }
     Box(
@@ -542,7 +581,7 @@ private fun MatchSideCard(
                         scope.launch { scroll.scrollBy(step) }
                         true
                     }
-                    Key.DirectionLeft -> { runCatching { tableFocus.requestFocus() }; true }
+                    Key.DirectionLeft -> { onLeft(); true }
                     else -> false
                 }
             }
@@ -590,7 +629,7 @@ private fun MatchSideCard(
                     }
                 }
             }
-            if (stage.groups.any { it.rows.size == 36 }) {
+            if (isLeaguePhase) {
                 Spacer(Modifier.height(2.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(s.accent.copy(alpha = 0.5f)))
                 T("Top 8 go to the Round of 16 · 25–36 are out", s.body, 16, s.muted)
@@ -738,7 +777,17 @@ private val TREE_STEP_Y = 180.dp
  * to the final), live ties are red, and nothing else is selected.
  */
 @Composable
-private fun BracketView(s: PageStyle, m: HomeModel, c: Competition, drawIndex: Int, focusMatch: Match, onBack: () -> Unit, modifier: Modifier) {
+private fun BracketView(
+    s: PageStyle,
+    m: HomeModel,
+    c: Competition,
+    drawIndex: Int,
+    focusMatch: Match,
+    focusReq: FocusRequester,
+    cardFocus: FocusRequester,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
     val draws = c.bracket?.draws.orEmpty()
     val draw = draws.getOrNull(drawIndex.coerceIn(0, (draws.size - 1).coerceAtLeast(0)))
     if (draw == null || draw.rounds.isEmpty()) {
@@ -748,7 +797,6 @@ private fun BracketView(s: PageStyle, m: HomeModel, c: Competition, drawIndex: I
     val rounds = draw.rounds
     val scrollX = remember(draw.name, drawIndex) { mutableFloatStateOf(0f) }
     val scrollY = remember(draw.name, drawIndex) { mutableFloatStateOf(0f) }
-    val focusReq = remember { FocusRequester() }
     var centred by remember(draw.name, drawIndex) { mutableStateOf(false) }
     // Focus moves into the tree once; changing the draw keeps focus on the draw picker.
     var tookFocus by remember { mutableStateOf(false) }
@@ -821,7 +869,9 @@ private fun BracketView(s: PageStyle, m: HomeModel, c: Competition, drawIndex: I
                             } else {
                                 scrollX.value = (scrollX.value - TREE_STEP_X.value * mult).coerceAtLeast(0f); true
                             }
-                            Key.DirectionRight -> if (scrollX.value >= maxX) false else {
+                            Key.DirectionRight -> if (scrollX.value >= maxX) {
+                                runCatching { cardFocus.requestFocus() }; true
+                            } else {
                                 scrollX.value = (scrollX.value + TREE_STEP_X.value * mult).coerceAtMost(maxX); true
                             }
                             else -> false

@@ -87,20 +87,24 @@ data class LiveNow(
 }
 
 private const val STAGE_PREFIX = "stage:"
+private const val LEAGUE_PREFIX = "league:"
 
 /**
  * What the panel opens for this match: its competition id when the feed has one, otherwise its stage
- * as `stage:{category}/{slug}`. Some competitions — Egypt's League Cup, for one — are listed with no
- * competition id at all, and the only way to their table is the stage slug.
+ * as `stage:{category}/{slug}`, or `league:{name}` for fallback-only competitions.
  */
 fun standingsKey(m: Match): String = when {
     m.comp.isNotEmpty() -> m.comp
     m.cat.isNotEmpty() && m.scd.isNotEmpty() -> "$STAGE_PREFIX${m.cat}/${m.scd}"
+    m.league.isNotEmpty() -> "$LEAGUE_PREFIX${m.league}"
     else -> ""
 }
 
 /** True for a `stage:{category}/{slug}` key, i.e. a competition the feed lists without an id. */
 fun isStageKey(key: String): Boolean = key.startsWith(STAGE_PREFIX)
+
+/** True for a `league:{name}` key when LiveScore gave neither a competition id nor a stage slug. */
+fun isLeagueKey(key: String): Boolean = key.startsWith(LEAGUE_PREFIX)
 
 /** A stage's siblings share its slug up to the group letter: "…-group-" from "…-group-c". */
 private fun groupPrefix(scd: String): String? =
@@ -203,10 +207,11 @@ class StandingsRepo(private val context: Context) {
     }
 
     /** Downloads the competition now (the panel does this once per open) and saves it for a week. */
-    suspend fun refresh(key: String): Competition = withContext(Dispatchers.IO) {
+    suspend fun refresh(match: Match): Competition = withContext(Dispatchers.IO) {
+        val key = standingsKey(match)
         mutex.withLock {
-            val got = fetch(key)
-            save(key, got.table, got.draw)
+            val got = fetch(key, match)
+            save(key, got.table, got.draw, got.espn)
             mem[key] = Entry(got.data, Instant.now())
             if (mem.size > KEEP) mem.entries.minByOrNull { it.value.at }?.let { mem.remove(it.key) }
             got.data
@@ -219,7 +224,13 @@ class StandingsRepo(private val context: Context) {
     }
 
     private fun liveOf(all: List<Match>, key: String): LiveNow {
-        val matches = all.filter { if (isStageKey(key)) inStage(it, key) else it.comp == key }
+        val matches = all.filter {
+            when {
+                isStageKey(key) -> inStage(it, key)
+                isLeagueKey(key) -> it.league == key.removePrefix(LEAGUE_PREFIX)
+                else -> it.comp == key
+            }
+        }
         val teams = HashMap<String, String>(matches.size * 2)
         val events = HashMap<String, LiveEvent>(matches.size)
         for (m in matches) {
@@ -253,13 +264,14 @@ class StandingsRepo(private val context: Context) {
         dir.listFiles()?.forEach { if (now - it.lastModified() > WEEK_MS) it.delete() }
     }
 
-    private fun save(key: String, table: String?, draw: String?) {
+    private fun save(key: String, table: String?, draw: String?, espn: String?) {
         runCatching {
             val o = JSONObject()
-                .put("v", 1)
+                .put("v", 2)
                 .put("at", Instant.now().epochSecond)
                 .put("table", table.orEmpty())
                 .put("draw", draw.orEmpty())
+                .put("espn", espn.orEmpty())
             val f = file(key)
             val tmp = File(dir, f.name.removeSuffix(".json") + ".part")
             tmp.writeText(o.toString())
@@ -270,30 +282,77 @@ class StandingsRepo(private val context: Context) {
     private fun readCache(key: String, o: JSONObject): Competition {
         val table = o.optString("table")
         val draw = o.optString("draw")
-        val tables = if (table.isNotEmpty()) parseTables(table) else emptyList()
-        val bracket = if (draw.isNotEmpty()) parseBracket(draw) else null
+        val espn = o.optString("espn")
+        var tables = if (table.isNotEmpty()) parseTables(table) else emptyList()
+        if (tables.isEmpty() && espn.isNotEmpty()) tables = parseEspnTables(espn, "")
+        var bracket = if (draw.isNotEmpty()) parseBracket(draw) else null
+        if (tables.isEmpty() && bracket == null && table.isNotEmpty()) {
+            bracket = parseEventsBracket(table)
+        }
         val (name, country) = names(table)
         return Competition(key, name, country, tables, bracket)
     }
 
     // ------------------------------------------------------------------ network
 
-    private class Fetched(val data: Competition, val table: String?, val draw: String?)
+    private class Fetched(val data: Competition, val table: String?, val draw: String?, val espn: String? = null)
 
-    private suspend fun fetch(key: String): Fetched =
-        if (isStageKey(key)) fetchStage(key) else fetchCompetition(key)
+    private suspend fun fetch(key: String, match: Match): Fetched = when {
+        isStageKey(key) -> fetchStage(key, match)
+        isLeagueKey(key) -> fetchFallbackOnly(key, match)
+        else -> fetchCompetition(key, match)
+    }
 
-    /** A competition with an id: its table and its draw, in parallel. */
-    private suspend fun fetchCompetition(key: String): Fetched = coroutineScope {
+    /** A competition with an id: its table and its draw, in parallel, with stage & ESPN fallbacks. */
+    private suspend fun fetchCompetition(key: String, match: Match): Fetched = coroutineScope {
         val tableBody = async { runCatching { LiveScore.competitionTable(key) } }
         val drawBody = async { runCatching { LiveScore.competitionDraw(key) } }
         val liveAll = async { runCatching { LiveScore.liveAll() }.getOrNull() }
         val t = tableBody.await()
         val d = drawBody.await()
-        val table = t.getOrNull()
-        val draw = d.getOrNull()
-        val tables = table?.let { b -> runCatching { parseTables(b) }.getOrDefault(emptyList()) } ?: emptyList()
-        val bracket = draw?.let { b -> runCatching { parseBracket(b) }.getOrNull() }
+        var table = t.getOrNull()
+        var draw = d.getOrNull()
+        var espn: String? = null
+        var tables = table?.let { b -> runCatching { parseTables(b) }.getOrDefault(emptyList()) } ?: emptyList()
+        var bracket = draw?.let { b -> runCatching { parseBracket(b) }.getOrNull() }
+
+        // Cross-fallback inside LiveScore: stage draw or stage endpoint when competition endpoints are empty.
+        if (tables.isEmpty() && bracket == null && match.stage.isNotEmpty()) {
+            val sd = runCatching { LiveScore.stageDraw(match.stage) }.getOrNull()
+            val sb = sd?.let { runCatching { parseBracket(it) }.getOrNull() }
+            if (sb != null) { draw = sd; bracket = sb }
+        }
+        if (tables.isEmpty() && bracket == null && match.cat.isNotEmpty() && match.scd.isNotEmpty()) {
+            val bodies = runCatching { stageBodies(match.cat, match.scd) }.getOrDefault(emptyList())
+            if (bodies.isNotEmpty()) {
+                val merged = mergeBodies(bodies)
+                val stTables = runCatching { parseTables(merged) }.getOrDefault(emptyList())
+                if (stTables.isNotEmpty()) {
+                    table = merged
+                    tables = stTables
+                } else {
+                    val sid = stageIdForDraw(merged, match.stage)
+                    val sd = if (sid.isNotEmpty()) runCatching { LiveScore.stageDraw(sid) }.getOrNull() else null
+                    val sb = sd?.let { runCatching { parseBracket(it) }.getOrNull() }
+                    if (sb != null) {
+                        table = merged; draw = sd; bracket = sb
+                    } else {
+                        val evBracket = runCatching { parseEventsBracket(merged) }.getOrNull()
+                        if (evBracket != null) { table = merged; bracket = evBracket }
+                    }
+                }
+            }
+        }
+
+        // External fallback: ESPN public standings when LiveScore has neither table nor bracket.
+        if (tables.isEmpty() && bracket == null) {
+            val espnRes = fetchEspnFallback(match)
+            if (espnRes != null) {
+                espn = espnRes.first
+                tables = espnRes.second
+            }
+        }
+
         // A competition that answers "nothing" is fine (LiveScore does that for some cups); one that
         // failed while yielding nothing at all is an error the panel can offer to retry.
         if (tables.isEmpty() && bracket == null) {
@@ -301,30 +360,83 @@ class StandingsRepo(private val context: Context) {
         }
         val (name, country) = names(table)
         val live = liveAll.await()?.let { liveOf(it, key) } ?: LiveNow()
-        Log.i(TAG, "competition $key: ${tables.size} stages, ${bracket?.draws?.size ?: 0} draws, ${live.teams.size / 2} live teams")
-        Fetched(Competition(key, name, country, tables, bracket, live), table, draw)
+        Log.i(TAG, "competition $key: ${tables.size} stages, ${bracket?.draws?.size ?: 0} draws, espn=${espn != null}, ${live.teams.size / 2} live teams")
+        Fetched(Competition(key, name.ifEmpty { match.league }, country, tables, bracket, live), table, draw, espn)
     }
 
     /**
      * A competition the feed lists with no id: its table is the stage's own, reached by category and
-     * slug. A cup's groups are one stage each, so the siblings are read in parallel and shown as the
-     * groups of one table, Group A to Group D.
+     * slug. Also checks `/stage/{Sid}/draw` for knockout cups (e.g. Egypt Cup), synthesizes a
+     * bracket from stage events when no draw endpoint exists (e.g. Super Cups), and falls back to
+     * ESPN standings when LiveScore has neither.
      */
-    private suspend fun fetchStage(key: String): Fetched = coroutineScope {
+    private suspend fun fetchStage(key: String, match: Match): Fetched = coroutineScope {
         val (cat, scd) = splitStage(key)
         val bodies = stageBodies(cat, scd)
         // One body for the cache as well, so the saved copy re-parses into the same stages.
         val table = if (bodies.isEmpty()) null else mergeBodies(bodies)
-        val tables = table?.let { b -> runCatching { parseTables(b) }.getOrDefault(emptyList()) } ?: emptyList()
+        var tables = table?.let { b -> runCatching { parseTables(b) }.getOrDefault(emptyList()) } ?: emptyList()
+
+        // Try LiveScore's stage draw endpoint (e.g. /stage/26727/draw for Egypt Cup).
+        val sid = stageIdForDraw(table, match.stage)
+        val draw = if (sid.isNotEmpty()) runCatching { LiveScore.stageDraw(sid) }.getOrNull() else null
+        var bracket = draw?.let { b -> runCatching { parseBracket(b) }.getOrNull() }
+
+        // If no table and no official draw, synthesize a bracket from the stage's Events (e.g. Super Cups).
+        if (tables.isEmpty() && bracket == null && table != null) {
+            bracket = runCatching { parseEventsBracket(table) }.getOrNull()
+        }
+
+        // External fallback: ESPN public standings.
+        var espn: String? = null
+        if (tables.isEmpty() && bracket == null) {
+            val espnRes = fetchEspnFallback(match)
+            if (espnRes != null) {
+                espn = espnRes.first
+                tables = espnRes.second
+            }
+        }
+
         val liveAll = async { runCatching { LiveScore.liveAll() }.getOrNull() }
         val (name, country) = names(table)
         val live = liveAll.await()?.let { liveOf(it, key) } ?: LiveNow()
         Log.i(
             TAG,
-            "stage $key: ${tables.sumOf { it.groups.size }} groups from ${bodies.size} stages, " +
-                "${live.teams.size / 2} live teams",
+            "stage $key: ${tables.sumOf { it.groups.size }} groups, ${bracket?.draws?.size ?: 0} draws, " +
+                "espn=${espn != null}, from ${bodies.size} stages, ${live.teams.size / 2} live teams",
         )
-        Fetched(Competition(key, name, country, tables, null, live), table, null)
+        Fetched(Competition(key, name.ifEmpty { match.league }, country, tables, bracket, live), table, draw, espn)
+    }
+
+    /** Fallback-only fetch when LiveScore provided neither a competition id nor a stage slug. */
+    private suspend fun fetchFallbackOnly(key: String, match: Match): Fetched = coroutineScope {
+        val espnRes = fetchEspnFallback(match)
+        val liveAll = async { runCatching { LiveScore.liveAll() }.getOrNull() }
+        val live = liveAll.await()?.let { liveOf(it, key) } ?: LiveNow()
+        Fetched(
+            Competition(key, match.league, "", espnRes?.second ?: emptyList(), null, live),
+            table = null,
+            draw = null,
+            espn = espnRes?.first,
+        )
+    }
+
+    /** Picks the best stage id to query `/stage/{Sid}/draw` (preferring a stage with `hasDraw=true`). */
+    private fun stageIdForDraw(table: String?, fallbackStageId: String): String {
+        if (!table.isNullOrEmpty()) {
+            val stages = runCatching { JSONObject(table).optJSONArray("Stages") }.getOrNull()
+            if (stages != null) {
+                var firstSid = ""
+                for (i in 0 until stages.length()) {
+                    val s = stages.optJSONObject(i) ?: continue
+                    val sid = s.optString("Sid")
+                    if (sid.isNotEmpty() && firstSid.isEmpty()) firstSid = sid
+                    if (s.optBoolean("hasDraw") && sid.isNotEmpty()) return sid
+                }
+                if (firstSid.isNotEmpty()) return firstSid
+            }
+        }
+        return fallbackStageId
     }
 
     /** The stage's body, or — for a group stage — every group of it, in order, up to the first gap. */
@@ -493,6 +605,172 @@ class StandingsRepo(private val context: Context) {
         val h = hs.toIntOrNull()
         val a = as_.toIntOrNull()
         return if (h != null && a != null && h != a) (if (h > a) 1 else 2) else 0
+    }
+
+    /**
+     * Synthesizes a knockout bracket from a stage's `Events` when LiveScore has neither a league
+     * table nor a `/draw` endpoint (e.g. Super Cups and smaller national cups).
+     */
+    private fun parseEventsBracket(body: String): Bracket? {
+        val stages = JSONObject(body).optJSONArray("Stages") ?: return null
+        val draws = ArrayList<BracketDraw>()
+        for (i in 0 until stages.length()) {
+            val s = stages.getJSONObject(i)
+            val evs = s.optJSONArray("Events") ?: continue
+            if (evs.length() == 0) continue
+            val grouped = LinkedHashMap<String, MutableList<Tie>>()
+            for (k in 0 until evs.length()) {
+                val e = evs.getJSONObject(k)
+                val hs = e.optString("Tr1")
+                val as_ = e.optString("Tr2")
+                val hp = e.optString("Trp1")
+                val ap = e.optString("Trp2")
+                val code = e.optInt("Esid")
+                val status = e.optString("Eps")
+                val tie = Tie(
+                    id = e.optString("Eid"),
+                    home = side(e.optJSONArray("T1")),
+                    away = side(e.optJSONArray("T2")),
+                    homeScore = hs,
+                    awayScore = as_,
+                    homePens = hp,
+                    awayPens = ap,
+                    status = status,
+                    statusCode = code,
+                    kickoff = kickoff(e.optLong("Esd", 0L)),
+                    winner = winnerOf(e.optInt("Ewt"), hs, as_, hp, ap, status, code),
+                )
+                val roundName = normalizeRoundName(e.optString("ErnInf").ifEmpty { e.optString("Ernm") })
+                grouped.getOrPut(roundName) { ArrayList() }.add(tie)
+            }
+            if (grouped.isEmpty()) continue
+            val ordered = grouped.entries.sortedWith(
+                compareBy<Map.Entry<String, MutableList<Tie>>> { roundOrder(it.key) }
+                    .thenBy { entry -> entry.value.minOfOrNull { it.kickoff } ?: Instant.MAX },
+            )
+            val rounds = ordered.mapIndexed { idx, (rName, ties) ->
+                BracketRound(idx + 1, rName, ties.sortedBy { it.kickoff })
+            }
+            val drawName = s.optString("Snm").ifEmpty { s.optString("CompN") }.ifEmpty { "Knockout" }
+            draws += BracketDraw(drawName, rounds)
+        }
+        return if (draws.isEmpty()) null else Bracket(draws)
+    }
+
+    private fun normalizeRoundName(raw: String): String = when (raw.trim().lowercase()) {
+        "" -> "Knockout"
+        "1/64" -> "Round of 128"
+        "1/32" -> "Round of 64"
+        "1/16" -> "Round of 32"
+        "1/8" -> "Round of 16"
+        "1/4", "qf", "quarter-final", "quarter finals" -> "Quarter-finals"
+        "1/2", "sf", "semi-final", "semi finals", "semifinals" -> "Semi-finals"
+        "3rd", "3rd place", "third place" -> "3rd Place"
+        "final" -> "Final"
+        else -> raw.trim()
+    }
+
+    private fun roundOrder(name: String): Int = when (name.lowercase()) {
+        "round of 128" -> 1
+        "round of 64" -> 2
+        "round of 32" -> 3
+        "round of 16" -> 4
+        "quarter-finals" -> 5
+        "semi-finals" -> 6
+        "3rd place" -> 7
+        "final" -> 8
+        else -> 50
+    }
+
+    // ------------------------------------------------------------------ ESPN fallback
+
+    /** Public no-key ESPN soccer standings fallback when LiveScore returns no table or draw. */
+    private fun fetchEspnFallback(match: Match): Pair<String, List<TableStage>>? {
+        val slug = espnSlugFor(match) ?: return null
+        val r = Http.get("https://site.api.espn.com/apis/v2/sports/soccer/$slug/standings", json = true, label = "espn $slug")
+        if (!r.ok || r.body.isNullOrEmpty()) return null
+        val tables = runCatching { parseEspnTables(r.body, match.league) }.getOrDefault(emptyList())
+        return if (tables.isEmpty()) null else r.body to tables
+    }
+
+    private fun espnSlugFor(m: Match): String? {
+        val c = m.cat.lowercase()
+        val l = m.league.lowercase()
+        val s = m.scd.lowercase()
+        return when {
+            l.contains("caf champions") || s.contains("caf-champions") -> "caf.champions"
+            l.contains("confederation cup") || s.contains("confederation-cup") -> "caf.confed"
+            l.contains("africa cup of nations") || l.contains("afcon") || s.contains("africa-cup") -> "caf.nations"
+            l.contains("champions league") || s.contains("champions-league") -> "uefa.champions"
+            l.contains("europa league") || s.contains("europa-league") -> "uefa.europa"
+            l.contains("conference league") || s.contains("conference-league") -> "uefa.europa.conf"
+            l.contains("club world") || s.contains("club-world") -> "fifa.cwc"
+            l.contains("world cup") || s.contains("world-cup") -> "fifa.world"
+            c == "england" && (l.contains("premier") || s.contains("premier-league")) -> "eng.1"
+            c == "spain" && (l.contains("laliga") || l.contains("la liga") || s.contains("laliga")) -> "esp.1"
+            c == "italy" && (l.contains("serie a") || s.contains("serie-a")) -> "ita.1"
+            c == "germany" && (l.contains("bundesliga") || s.contains("bundesliga")) -> "ger.1"
+            c == "france" && (l.contains("ligue 1") || s.contains("ligue-1")) -> "fra.1"
+            (c == "saudi-arabia" || l.contains("saudi")) && (l.contains("pro league") || l.contains("roshn") || s.contains("pro-league")) -> "ksa.1"
+            (c == "turkey" || c == "turkiye") && (l.contains("super lig") || l.contains("süper lig") || s.contains("super-lig")) -> "tur.1"
+            c == "portugal" && (l.contains("primeira") || l.contains("liga portugal") || s.contains("primeira")) -> "por.1"
+            c == "netherlands" && (l.contains("eredivisie") || s.contains("eredivisie")) -> "ned.1"
+            c == "belgium" && (l.contains("pro league") || s.contains("pro-league")) -> "bel.1"
+            c == "scotland" && (l.contains("premiership") || s.contains("premiership")) -> "sco.1"
+            (c == "usa" || l.contains("mls")) -> "usa.1"
+            c == "brazil" && l.contains("serie a") -> "bra.1"
+            c == "argentina" && l.contains("liga") -> "arg.1"
+            else -> null
+        }
+    }
+
+    private fun parseEspnTables(body: String, fallbackName: String): List<TableStage> {
+        val root = JSONObject(body)
+        val compName = root.optString("name").ifEmpty { fallbackName.ifEmpty { "Standings" } }
+        val children = root.optJSONArray("children") ?: return emptyList()
+        val groups = ArrayList<TableGroup>()
+        for (i in 0 until children.length()) {
+            val child = children.optJSONObject(i) ?: continue
+            val entries = child.optJSONObject("standings")?.optJSONArray("entries") ?: continue
+            if (entries.length() == 0) continue
+            val rows = ArrayList<TableRow>(entries.length())
+            for (j in 0 until entries.length()) {
+                val entry = entries.optJSONObject(j) ?: continue
+                val team = entry.optJSONObject("team") ?: continue
+                val statsArr = entry.optJSONArray("stats") ?: JSONArray()
+                val stats = HashMap<String, Int>()
+                for (k in 0 until statsArr.length()) {
+                    val st = statsArr.optJSONObject(k) ?: continue
+                    val n = st.optString("name")
+                    if (n.isNotEmpty() && !st.isNull("value")) stats[n] = st.optDouble("value", 0.0).toInt()
+                }
+                val won = stats["wins"] ?: 0
+                val drawn = stats["ties"] ?: 0
+                val lost = stats["losses"] ?: 0
+                val logo = team.optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty()
+                rows += TableRow(
+                    teamId = "espn:${team.optString("id")}",
+                    name = team.optString("displayName").ifEmpty { team.optString("name") },
+                    short = team.optString("abbreviation"),
+                    img = logo,
+                    rank = stats["rank"] ?: (j + 1),
+                    played = stats["gamesPlayed"] ?: (won + drawn + lost),
+                    won = won,
+                    drawn = drawn,
+                    lost = lost,
+                    goalsFor = stats["pointsFor"] ?: 0,
+                    goalsAgainst = stats["pointsAgainst"] ?: 0,
+                    goalDiff = stats["pointDifferential"] ?: ((stats["pointsFor"] ?: 0) - (stats["pointsAgainst"] ?: 0)),
+                    points = stats["points"] ?: 0,
+                )
+            }
+            if (rows.isNotEmpty()) {
+                val rawName = child.optString("name").ifEmpty { compName }
+                val cleanName = rawName.substringAfterLast(" - ").trim().ifEmpty { rawName }
+                groups += TableGroup(cleanName, rows.sortedBy { it.rank })
+            }
+        }
+        return if (groups.isEmpty()) emptyList() else listOf(TableStage("espn", compName, groups))
     }
 
     companion object {

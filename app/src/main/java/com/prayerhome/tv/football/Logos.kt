@@ -19,16 +19,19 @@ class Logos(context: Context) {
 
     fun cached(img: String): ImageBitmap? = mem.get(img)
 
+    private fun cacheName(img: String): String = img.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
     /** The badge's file on disk, if it was downloaded already. */
-    fun file(side: Side): File? = if (side.img.isEmpty()) null else File(dir, side.img.replace('/', '_')).takeIf { it.exists() }
+    fun file(side: Side): File? = if (side.img.isEmpty()) null else File(dir, cacheName(side.img)).takeIf { it.exists() }
 
     suspend fun load(side: Side): ImageBitmap? {
         if (side.img.isEmpty()) return null
         mem.get(side.img)?.let { return it }
         return withContext(Dispatchers.IO) {
-            val f = File(dir, side.img.replace('/', '_'))
+            val f = File(dir, cacheName(side.img))
             if (!f.exists()) {
-                if (!download(side.logoUrl, f)) download(side.logoUrlOld, f)
+                val ok = side.logoUrl.isNotEmpty() && download(side.logoUrl, f)
+                if (!ok && side.logoUrlOld.isNotEmpty()) download(side.logoUrlOld, f)
             }
             val bmp = runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull()
             bmp?.also { mem.put(side.img, it) }

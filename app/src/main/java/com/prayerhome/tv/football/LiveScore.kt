@@ -42,6 +42,9 @@ object LiveScore {
     /** One competition's knockout draw, or null when the competition has none (LiveScore answers 410). */
     fun competitionDraw(compId: String): String? = getOrNull("$BASE/competition/$compId/draw")
 
+    /** One stage's knockout draw by stage id (used by cups listed without a competition id, e.g. Egypt Cup). */
+    fun stageDraw(stageId: String): String? = getOrNull("$BASE/stage/$stageId/draw")
+
     /**
      * One stage's table and fixtures, by category and stage slug ("egypt", "league-cup-group-a").
      * This is how a competition that the day feed lists without a competition id is reached; a stage
