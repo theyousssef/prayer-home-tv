@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -73,6 +75,7 @@ private data class AlUlaPalette(
     val redBg: Color,
     val focusBg: Color,
     val focusText: Color,
+    val focusRing: Color,
 )
 
 private val ALULA_PALETTE = AlUlaPalette(
@@ -98,6 +101,7 @@ private val ALULA_PALETTE = AlUlaPalette(
     redBg = hex(0xF6D9D5),
     focusBg = hex(0x241C16),
     focusText = hex(0xFAF7F2),
+    focusRing = hex(0xC46E3B),
 )
 
 private val OBSIDIAN_GOLD_PALETTE = AlUlaPalette(
@@ -123,6 +127,7 @@ private val OBSIDIAN_GOLD_PALETTE = AlUlaPalette(
     redBg = hex(0x3D181A),
     focusBg = hex(0x231C11),
     focusText = hex(0xFBF6EC),
+    focusRing = hex(0xF2CD82),
 )
 
 private fun alUlaTheme(name: String, p: AlUlaPalette) = HomeTheme(
@@ -352,11 +357,16 @@ private fun HomeAlUla(m: HomeModel, nav: Nav, first: FocusRequester, pal: AlUlaP
                     pinned.forEachIndexed { idx, app ->
                         Focusable(Modifier.weight(1f).fillMaxHeight(), onClick = { nav.launch(app) }, focusRequester = if (idx == 0) first else null) { f ->
                             Box(
-                                Modifier.matchParentSize().scale(if (f) 1.03f else 1f)
-                                    .box(if (f) pal.focusBg else pal.card, if (f) pal.accent else pal.line, if (f) 3.dp else 1.5.dp, RoundedCornerShape(18.dp)),
+                                Modifier.matchParentSize()
+                                    .zIndex(if (f) 1f else 0f)
+                                    .scale(if (f) 1.06f else 1f)
+                                    .let {
+                                        if (f) it.box(pal.bg, pal.focusRing, 4.dp, RoundedCornerShape(21.dp)).padding(7.dp)
+                                        else it.box(pal.card, pal.line, 1.5.dp, RoundedCornerShape(18.dp))
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                AppArt(app, Fonts.Manrope, 21, if (f) pal.focusText else pal.ink, 18, wide = false, labelWeight = 600)
+                                AppArt(app, Fonts.Manrope, 21, if (f) pal.focusText else pal.ink, if (f) 14 else 18, wide = false, labelWeight = 600)
                             }
                         }
                     }
@@ -377,18 +387,22 @@ private fun AlUlaToolBtn(modifier: Modifier, fr: FocusRequester?, ico: String, l
     Focusable(modifier, onClick = onClick, focusRequester = fr) { f ->
         val shape = RoundedCornerShape(16.dp)
         Box(
-            Modifier.matchParentSize().scale(if (f) 1.04f else 1f).let {
-                when {
-                    f -> it.box(pal.focusBg, pal.accent, 3.dp, shape)
-                    accent -> it.box(pal.card, pal.accent, 2.dp, shape)
-                    else -> it.dashed(pal.dash, 16.dp)
-                }
-            },
+            Modifier.matchParentSize()
+                .zIndex(if (f) 1f else 0f)
+                .scale(if (f) 1.05f else 1f)
+                .let {
+                    when {
+                        f -> it.box(pal.bg, pal.focusRing, 3.5.dp, RoundedCornerShape(18.dp)).padding(6.dp)
+                            .box(pal.accent, Color.Transparent, 0.dp, RoundedCornerShape(12.dp))
+                        accent -> it.box(lerp(pal.card, pal.accent, 0.11f), pal.accent.copy(alpha = 0.28f), 1.dp, shape)
+                        else -> it.dashed(pal.dash, 16.dp)
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Icon(ico, if (f) pal.accentLight else if (accent) pal.accent else pal.muted, 21, stroke = 1.6f)
-                T(label, Fonts.Manrope, 19, if (f) pal.focusText else if (accent) pal.accent else pal.muted, weight = 600)
+                Icon(ico, if (f) pal.bg else if (accent) pal.accent else pal.muted, 21, stroke = if (f) 2.0f else 1.6f)
+                T(label, Fonts.Manrope, 19, if (f) pal.bg else if (accent) pal.ink else pal.muted, weight = if (f) 700 else 600)
             }
         }
     }
